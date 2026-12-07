@@ -1,0 +1,13 @@
+@echo off
+title D&D Meisterschirm - Starte App...
+echo Ueberprüfe Abhaengigkeiten...
+if not exist node_modules (
+    call npm install --legacy-peer-deps
+)
+echo Starte Meisterschirm Server...
+start /b npx tsx server.ts
+timeout /t 3 /nobreak > nul
+echo Oeffne Browser...
+start http://localhost:3000
+echo App läuft. Du kannst dieses Fenster geöffnet lassen.
+pause

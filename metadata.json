@@ -1,0 +1,6 @@
+{
+  "name": "Meisterschirm — D&D 5e Spielleiter-Werkbank",
+  "description": "Vollständiges Dungeon-Master-Werkzeug für Dungeons & Dragons 5e mit Landschafts-Karteneditor, Battlemap, Initiativetracker, NSC-Generator, Monsterkarten, Zauberbuch, Spielerübersicht und Regelwerk.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
