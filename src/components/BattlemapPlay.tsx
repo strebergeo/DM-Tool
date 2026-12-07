@@ -156,6 +156,18 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
     scrollLeft: 0,
     scrollTop: 0,
   });
+  const rightClickDragStartRef = useRef<{ x: number; y: number; hasDragged: boolean } | null>(null);
+
+  useEffect(() => {
+    const onWindowMouseUp = () => {
+      if (rightClickDragStartRef.current) {
+        rightClickDragStartRef.current = null;
+      }
+      setIsPanning(false);
+    };
+    window.addEventListener('mouseup', onWindowMouseUp);
+    return () => window.removeEventListener('mouseup', onWindowMouseUp);
+  }, []);
 
   const toggleDoor = (cellIdx: number) => {
     const currentOpen = battlemap.openDoors ?? [];
@@ -253,9 +265,26 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
     containerRef.current.scrollTo({
       left: Math.max(0, maxScrollX / 2),
       top: Math.max(0, maxScrollY / 2),
-      behavior: 'smooth',
+      behavior: 'auto',
     });
   };
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const el = containerRef.current;
+    const w = el.clientWidth - 24;
+    const h = el.clientHeight - 24;
+    if (w > 0 && h > 0) {
+      const fitX = w / battlemap.cols;
+      const fitY = h / battlemap.rows;
+      const best = Math.floor(Math.min(fitX, fitY));
+      setCellPx(Math.max(36, Math.min(72, best)));
+    }
+  }, [battlemap.id, battlemap.cols, battlemap.rows]);
+
+  useEffect(() => {
+    scrollToCenter();
+  }, [battlemap.id, cellPx]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -814,7 +843,7 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
           <div className="flex items-center gap-1 text-xs text-slate-400">
             <button
               type="button"
-              onClick={() => setCellPx((p) => Math.max(26, p - 4))}
+              onClick={() => setCellPx((p) => Math.max(20, p - 4))}
               className="h-9 w-8 rounded-lg border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
               title="Kleiner"
             >
@@ -825,7 +854,7 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => setCellPx((p) => Math.min(58, p + 4))}
+              onClick={() => setCellPx((p) => Math.min(84, p + 4))}
               className="h-9 w-8 rounded-lg border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
               title="Größer"
             >
@@ -1043,13 +1072,22 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
             <div
               ref={containerRef}
               onMouseDown={(e) => {
-                if (e.button === 1 || isSpacePressed || tool === 'pan') {
+                if (e.button === 1 || e.button === 2 || isSpacePressed || tool === 'pan') {
                   e.preventDefault();
+                  if (e.button === 2) {
+                    rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, hasDragged: false };
+                  }
                   handlePanStart(e.clientX, e.clientY);
                 }
               }}
               onMouseMove={(e) => {
                 if (isPanning) {
+                  if (rightClickDragStartRef.current) {
+                    const dist = Math.hypot(e.clientX - rightClickDragStartRef.current.x, e.clientY - rightClickDragStartRef.current.y);
+                    if (dist > 3) {
+                      rightClickDragStartRef.current.hasDragged = true;
+                    }
+                  }
                   handlePanMove(e.clientX, e.clientY);
                 }
               }}
@@ -1124,6 +1162,12 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
                           handlePanStart(e.clientX, e.clientY);
                           return;
                         }
+                        if (e.button === 2) {
+                          e.preventDefault();
+                          rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, hasDragged: false };
+                          handlePanStart(e.clientX, e.clientY);
+                          return;
+                        }
                         handleCellMouseDown(e, x, y);
                       }}
                       onMouseEnter={() => {
@@ -1133,6 +1177,9 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
                       onContextMenu={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
+                        if (rightClickDragStartRef.current?.hasDragged) {
+                          return;
+                        }
                         setMonsterQuery('');
                         setContextMenu({
                           kind: 'cell',

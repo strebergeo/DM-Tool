@@ -174,11 +174,29 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
     scrollTop: 0,
   });
   const lastRightClickTimeRef = useRef<number>(0);
+  const rightClickDragStartRef = useRef<{ x: number; y: number; cellX: number; cellY: number; hasDragged: boolean } | null>(null);
 
   useEffect(() => {
     setColsInput(battlemap.cols);
     setRowsInput(battlemap.rows);
   }, [battlemap.id, battlemap.cols, battlemap.rows]);
+
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const el = containerRef.current;
+    const w = el.clientWidth - 24;
+    const h = el.clientHeight - 24;
+    if (w > 0 && h > 0) {
+      const fitX = w / battlemap.cols;
+      const fitY = h / battlemap.rows;
+      const best = Math.floor(Math.min(fitX, fitY));
+      setCellPx(Math.max(36, Math.min(72, best)));
+    }
+  }, [battlemap.id, battlemap.cols, battlemap.rows]);
+
+  useEffect(() => {
+    scrollToCenter();
+  }, [battlemap.id, cellPx]);
 
   // Spacebar toggle for smooth drag-to-pan navigation & Escape to reset selection/tool
   useEffect(() => {
@@ -649,6 +667,22 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
     const onWindowMouseUp = () => {
       if (edgeDragRef.current) {
         commitEdgeDragRef.current();
+      }
+      if (rightClickDragStartRef.current) {
+        if (!rightClickDragStartRef.current.hasDragged) {
+          const { cellX, cellY } = rightClickDragStartRef.current;
+          const now = Date.now();
+          if (now - lastRightClickTimeRef.current < 400) {
+            setBrushMode('cursor');
+            setEdgePreview([], null);
+            edgeDragRef.current = null;
+            lastRightClickTimeRef.current = 0;
+          } else {
+            lastRightClickTimeRef.current = now;
+            clearAtCell(cellX, cellY);
+          }
+        }
+        rightClickDragStartRef.current = null;
       }
       setIsPanning(false);
       setIsPainting(false);
@@ -1134,7 +1168,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
             <div className="flex items-center gap-1 text-xs text-slate-400">
               <button
                 type="button"
-                onClick={() => setCellPx((p) => Math.max(24, p - 4))}
+                onClick={() => setCellPx((p) => Math.max(20, p - 4))}
                 className="h-8 w-7 rounded-md border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
               >
                 -
@@ -1144,7 +1178,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               </span>
               <button
                 type="button"
-                onClick={() => setCellPx((p) => Math.min(56, p + 4))}
+                onClick={() => setCellPx((p) => Math.min(84, p + 4))}
                 className="h-8 w-7 rounded-md border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
               >
                 +
@@ -1731,12 +1765,22 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
           <div
             ref={containerRef}
             onMouseDown={(e) => {
-              if (e.button === 1 || isSpacePressed || brushMode === 'pan') {
+              if (e.button === 1 || e.button === 2 || isSpacePressed || brushMode === 'pan') {
+                if (e.button === 2) {
+                  e.preventDefault();
+                  rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, cellX: 0, cellY: 0, hasDragged: false };
+                }
                 handlePanStart(e.clientX, e.clientY);
               }
             }}
             onMouseMove={(e) => {
               if (isPanning) {
+                if (rightClickDragStartRef.current) {
+                  const dist = Math.hypot(e.clientX - rightClickDragStartRef.current.x, e.clientY - rightClickDragStartRef.current.y);
+                  if (dist > 3) {
+                    rightClickDragStartRef.current.hasDragged = true;
+                  }
+                }
                 handlePanMove(e.clientX, e.clientY);
               }
             }}
@@ -1866,38 +1910,30 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                         handlePanStart(e.clientX, e.clientY);
                         return;
                       }
-                      if (brushMode === 'edge' || brushMode === 'room') {
-                        const coords = getGridCoords(e.clientX, e.clientY);
-                        if (!coords) return;
-
-                        if (e.button === 2) {
-                          e.preventDefault();
-                          const now = Date.now();
-                          if (now - lastRightClickTimeRef.current < 400) {
-                            // Double right click exits edge/room tool mode back to cursor
-                            setBrushMode('cursor');
-                            setEdgePreview([], null);
-                            edgeDragRef.current = null;
-                            lastRightClickTimeRef.current = 0;
-                          } else {
-                            lastRightClickTimeRef.current = now;
-                            const coords = getGridCoords(e.clientX, e.clientY);
-                            if (coords) {
-                              const startEdge = getNearestEdgeKey(e.clientX, e.clientY);
-                              edgeDragRef.current = {
-                                button: 'right',
-                                mode: 'line',
-                                startGx: coords.gx,
-                                startGy: coords.gy,
-                                startEdge,
-                              };
-                              setEdgePreview(startEdge ? [startEdge] : [], 'erase');
-                            }
+                      if (e.button === 2) {
+                        e.preventDefault();
+                        rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, cellX: x, cellY: y, hasDragged: false };
+                        handlePanStart(e.clientX, e.clientY);
+                        if (brushMode === 'edge' || brushMode === 'room') {
+                          const coords = getGridCoords(e.clientX, e.clientY);
+                          if (coords) {
+                            const startEdge = getNearestEdgeKey(e.clientX, e.clientY);
+                            edgeDragRef.current = {
+                              button: 'right',
+                              mode: brushMode === 'room' ? 'room' : 'line',
+                              startGx: coords.gx,
+                              startGy: coords.gy,
+                              startEdge,
+                            };
+                            setEdgePreview(startEdge ? [startEdge] : [], 'erase');
                           }
-                          return;
                         }
-
-                        if (e.button === 0) {
+                        return;
+                      }
+                      if (e.button === 0) {
+                        if (brushMode === 'edge' || brushMode === 'room') {
+                          const coords = getGridCoords(e.clientX, e.clientY);
+                          if (!coords) return;
                           if (brushMode === 'room') {
                             const cx = Math.max(0, Math.min(battlemap.cols - 1, Math.floor(coords.gx)));
                             const cy = Math.max(0, Math.min(battlemap.rows - 1, Math.floor(coords.gy)));
@@ -1923,26 +1959,10 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                             };
                             setEdgePreview(startEdge ? [startEdge] : [], selectedEdge);
                           }
+                          return;
                         }
-                        return;
-                      }
-                      if (e.button === 0) {
                         setIsPainting(true);
                         applyAtCell(x, y);
-                      } else if (e.button === 2) {
-                        e.preventDefault();
-                        const now = Date.now();
-                        if (now - lastRightClickTimeRef.current < 400) {
-                          // Double right click exits active tool/object selection mode back to cursor
-                          setBrushMode('cursor');
-                          setEdgePreview([], null);
-                          edgeDragRef.current = null;
-                          lastRightClickTimeRef.current = 0;
-                        } else {
-                          lastRightClickTimeRef.current = now;
-                          setIsRightPainting(true);
-                          clearAtCell(x, y);
-                        }
                       }
                     }}
                     onMouseEnter={() => {
