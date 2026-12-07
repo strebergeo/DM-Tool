@@ -156,18 +156,6 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
     scrollLeft: 0,
     scrollTop: 0,
   });
-  const rightClickDragStartRef = useRef<{ x: number; y: number; hasDragged: boolean } | null>(null);
-
-  useEffect(() => {
-    const onWindowMouseUp = () => {
-      if (rightClickDragStartRef.current) {
-        rightClickDragStartRef.current = null;
-      }
-      setIsPanning(false);
-    };
-    window.addEventListener('mouseup', onWindowMouseUp);
-    return () => window.removeEventListener('mouseup', onWindowMouseUp);
-  }, []);
 
   const toggleDoor = (cellIdx: number) => {
     const currentOpen = battlemap.openDoors ?? [];
@@ -1072,22 +1060,13 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
             <div
               ref={containerRef}
               onMouseDown={(e) => {
-                if (e.button === 1 || e.button === 2 || isSpacePressed || tool === 'pan') {
+                if (e.button === 1 || isSpacePressed || tool === 'pan') {
                   e.preventDefault();
-                  if (e.button === 2) {
-                    rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, hasDragged: false };
-                  }
                   handlePanStart(e.clientX, e.clientY);
                 }
               }}
               onMouseMove={(e) => {
                 if (isPanning) {
-                  if (rightClickDragStartRef.current) {
-                    const dist = Math.hypot(e.clientX - rightClickDragStartRef.current.x, e.clientY - rightClickDragStartRef.current.y);
-                    if (dist > 3) {
-                      rightClickDragStartRef.current.hasDragged = true;
-                    }
-                  }
                   handlePanMove(e.clientX, e.clientY);
                 }
               }}
@@ -1162,12 +1141,6 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
                           handlePanStart(e.clientX, e.clientY);
                           return;
                         }
-                        if (e.button === 2) {
-                          e.preventDefault();
-                          rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, hasDragged: false };
-                          handlePanStart(e.clientX, e.clientY);
-                          return;
-                        }
                         handleCellMouseDown(e, x, y);
                       }}
                       onMouseEnter={() => {
@@ -1177,9 +1150,6 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
                       onContextMenu={(e) => {
                         e.preventDefault();
                         e.stopPropagation();
-                        if (rightClickDragStartRef.current?.hasDragged) {
-                          return;
-                        }
                         setMonsterQuery('');
                         setContextMenu({
                           kind: 'cell',
