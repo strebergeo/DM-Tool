@@ -173,7 +173,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
     setRowsInput(battlemap.rows);
   }, [battlemap.id, battlemap.cols, battlemap.rows]);
 
-  // Spacebar toggle for smooth drag-to-pan navigation
+  // Spacebar toggle for smooth drag-to-pan navigation & Escape to reset selection/tool
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (
@@ -185,6 +185,11 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
       ) {
         e.preventDefault();
         setIsSpacePressed(true);
+      }
+      if (e.code === 'Escape') {
+        setBrushMode('tile');
+        setEdgePreview([], null);
+        edgeDragRef.current = null;
       }
     };
     const onKeyUp = (e: KeyboardEvent) => {
@@ -373,7 +378,6 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
   };
 
   const clearAtCell = (x: number, y: number) => {
-    const idx = y * battlemap.cols + x;
     const cellKey = `${x},${y}`;
 
     if (brushMode === 'start_pos') {
@@ -386,24 +390,21 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
       return;
     }
 
-    if (brushMode === 'object') {
-      if (!battlemap.objects?.[cellKey]) return;
-      const nextObjects = { ...battlemap.objects };
+    // Always delete object on right click if present at cell
+    const nextObjects = battlemap.objects ? { ...battlemap.objects } : {};
+    const nextTorchColors = battlemap.torchColors ? { ...battlemap.torchColors } : {};
+    let objectDeleted = false;
+
+    if (nextObjects[cellKey]) {
       delete nextObjects[cellKey];
-      const nextTorchColors = { ...(battlemap.torchColors ?? {}) };
       delete nextTorchColors[cellKey];
-      updateDraft({
-        ...battlemap,
-        objects: nextObjects,
-        torchColors: nextTorchColors,
-      });
-      return;
+      objectDeleted = true;
     }
 
     if (brushMode === 'color_only') {
       const affected = getBrushAffectedCells(x, y, brushSize);
       const nextColors = { ...(battlemap.tileColors ?? {}) };
-      let changed = false;
+      let changed = objectDeleted;
       for (const cell of affected) {
         const cKey = `${cell.x},${cell.y}`;
         if (nextColors[cKey]) {
@@ -412,27 +413,29 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
         }
       }
       if (changed) {
-        updateDraft({ ...battlemap, tileColors: nextColors });
+        updateDraft({
+          ...battlemap,
+          objects: nextObjects,
+          torchColors: nextTorchColors,
+          tileColors: nextColors,
+        });
+      } else if (objectDeleted) {
+        updateDraft({
+          ...battlemap,
+          objects: nextObjects,
+          torchColors: nextTorchColors,
+        });
       }
       return;
     }
 
-    const affected = getBrushAffectedCells(x, y, brushSize);
-    const next = [...battlemap.tiles];
-    const nextColors = { ...(battlemap.tileColors ?? {}) };
-    let changed = false;
-    for (const cell of affected) {
-      const cIdx = cell.y * battlemap.cols + cell.x;
-      const cKey = `${cell.x},${cell.y}`;
-      const hasColor = Boolean(nextColors[cKey]);
-      if (next[cIdx] !== 'empty' || hasColor) {
-        next[cIdx] = 'empty';
-        delete nextColors[cKey];
-        changed = true;
-      }
-    }
-    if (changed) {
-      updateDraft({ ...battlemap, tiles: next, tileColors: nextColors });
+    // Right-click deletes objects if present, but does not turn tiles transparent (empty)
+    if (objectDeleted) {
+      updateDraft({
+        ...battlemap,
+        objects: nextObjects,
+        torchColors: nextTorchColors,
+      });
     }
   };
 
@@ -1694,6 +1697,23 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                   <div
                     key={idx}
                     onContextMenu={(e) => e.preventDefault()}
+                    onDoubleClick={(e) => {
+                      e.preventDefault();
+                      if (cellObject === 'stairs_up' || cellObject === 'stairs_down') {
+                        const target = findAdjacentFloorForStair(battlemap, cellObject);
+                        if (target) {
+                          updateDraft(switchBattlemapFloor(battlemap, target.id));
+                        } else {
+                          updateDraft(
+                            createAdjacentFloor(
+                              battlemap,
+                              cellObject === 'stairs_up' ? 'up' : 'down',
+                              true
+                            )
+                          );
+                        }
+                      }
+                    }}
                     onMouseDown={(e) => {
                       if (e.button === 1 || isSpacePressed || brushMode === 'pan') {
                         handlePanStart(e.clientX, e.clientY);
@@ -1705,15 +1725,10 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
 
                         if (e.button === 2) {
                           e.preventDefault();
-                          const startEdge = getNearestEdgeKey(e.clientX, e.clientY);
-                          edgeDragRef.current = {
-                            button: 'right',
-                            mode: 'line',
-                            startGx: coords.gx,
-                            startGy: coords.gy,
-                            startEdge,
-                          };
-                          setEdgePreview(startEdge ? [startEdge] : [], 'erase');
+                          // Right click exits edge/room tool mode back to tile brush
+                          setBrushMode('tile');
+                          setEdgePreview([], null);
+                          edgeDragRef.current = null;
                           return;
                         }
 
@@ -1751,8 +1766,15 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                         applyAtCell(x, y);
                       } else if (e.button === 2) {
                         e.preventDefault();
-                        setIsRightPainting(true);
-                        clearAtCell(x, y);
+                        if (brushMode !== 'tile') {
+                          // Right click exits active tool/object selection mode back to tile brush
+                          setBrushMode('tile');
+                          setEdgePreview([], null);
+                          edgeDragRef.current = null;
+                        } else {
+                          setIsRightPainting(true);
+                          clearAtCell(x, y);
+                        }
                       }
                     }}
                     onMouseEnter={() => {
@@ -1760,21 +1782,6 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                       if (isPanning || brushMode === 'edge' || brushMode === 'room') return;
                       if (isPainting) applyAtCell(x, y);
                       else if (isRightPainting) clearAtCell(x, y);
-                    }}
-                    onDoubleClick={() => {
-                      if (cellObject !== 'stairs_up' && cellObject !== 'stairs_down') return;
-                      const target = findAdjacentFloorForStair(battlemap, cellObject);
-                      if (target) {
-                        updateDraft(switchBattlemapFloor(battlemap, target.id));
-                      } else {
-                        updateDraft(
-                          createAdjacentFloor(
-                            battlemap,
-                            cellObject === 'stairs_up' ? 'up' : 'down',
-                            true
-                          )
-                        );
-                      }
                     }}
                     style={{
                       backgroundColor: bgColor,

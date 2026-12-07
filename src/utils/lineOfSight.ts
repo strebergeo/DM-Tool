@@ -21,7 +21,7 @@ export function isTileSightBlocking(
   const idx = y * map.cols + x;
   const tile = map.tiles[idx];
 
-  if (tile === 'wall') return true;
+  if (tile === 'wall' || tile === 'window') return true;
 
   if (tile === 'door') {
     if (openDoors && openDoors.has(idx)) return false;
@@ -34,9 +34,8 @@ export function isTileSightBlocking(
 
 /**
  * Checks whether a grid border edge ('h:x,y' or 'v:x,y') blocks line of sight.
- * - 'wall': always blocks sight
+ * - 'wall', 'wall_wood', 'wall_cave', 'window': always blocks sight
  * - 'door': blocks sight unless in openEdgeDoors
- * - 'window': translucent - does NOT block sight
  */
 export function isEdgeSightBlocking(
   map: BattleMapState,
@@ -50,14 +49,13 @@ export function isEdgeSightBlocking(
   const edge = map.edges[key];
   if (!edge) return false;
 
-  if (edge === 'wall' || edge === 'wall_wood' || edge === 'wall_cave') return true;
+  if (edge === 'wall' || edge === 'wall_wood' || edge === 'wall_cave' || edge === 'window') return true;
   if (edge === 'door') {
     if (openEdgeDoors && openEdgeDoors.has(key)) return false;
     if (map.openEdgeDoors && map.openEdgeDoors.includes(key)) return false;
     return true;
   }
 
-  // 'window' allows line of sight through
   return false;
 }
 

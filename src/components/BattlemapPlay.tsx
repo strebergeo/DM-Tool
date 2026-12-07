@@ -45,6 +45,7 @@ import {
 } from '../utils/tokenStats';
 import {
   computePlayerVisibilityAndLight,
+  hasLineOfSight,
   isTokenVisibleToPlayers,
 } from '../utils/lineOfSight';
 import {
@@ -434,18 +435,35 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
       if (tokenPressInfoRef.current && tokenPressInfoRef.current.id === draggingTokenId) {
         tokenPressInfoRef.current.moved = true;
       }
-      onUpdateBattlemap({
-        ...battlemap,
-        tokens: battlemap.tokens.map((tok) =>
-          tok.id === draggingTokenId
-            ? {
-                ...tok,
-                x: Math.min(battlemap.cols - tok.size, Math.max(0, x)),
-                y: Math.min(battlemap.rows - tok.size, Math.max(0, y)),
-              }
-            : tok
-        ),
-      });
+      const draggedTok = battlemap.tokens.find((t) => t.id === draggingTokenId);
+      if (draggedTok) {
+        const sameCell = x === draggedTok.x && y === draggedTok.y;
+        const openDoors = battlemap.openDoors ? new Set(battlemap.openDoors) : undefined;
+        const openEdgeDoors = battlemap.openEdgeDoors ? new Set(battlemap.openEdgeDoors) : undefined;
+
+        const pathClear =
+          sameCell ||
+          hasLineOfSight(battlemap, draggedTok.x, draggedTok.y, x, y, {
+            openDoors,
+            openEdgeDoors,
+            blockFog: false,
+          });
+
+        if (pathClear) {
+          onUpdateBattlemap({
+            ...battlemap,
+            tokens: battlemap.tokens.map((tok) =>
+              tok.id === draggingTokenId
+                ? {
+                    ...tok,
+                    x: Math.min(battlemap.cols - tok.size, Math.max(0, x)),
+                    y: Math.min(battlemap.rows - tok.size, Math.max(0, y)),
+                  }
+                : tok
+            ),
+          });
+        }
+      }
       return;
     }
 
