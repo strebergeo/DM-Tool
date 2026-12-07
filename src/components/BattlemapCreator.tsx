@@ -82,6 +82,7 @@ interface BattlemapCreatorProps {
 }
 
 type CreatorBrush =
+  | 'cursor'
   | 'tile'
   | 'color_only'
   | 'object'
@@ -127,7 +128,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
   const hasUnsavedChanges = Boolean(draftMap);
   const updateDraft = onUpdateDraft;
 
-  const [brushMode, setBrushMode] = useState<CreatorBrush>('tile');
+  const [brushMode, setBrushMode] = useState<CreatorBrush>('cursor');
   const [selectedTile, setSelectedTile] = useState<BattleTile>('stone');
   const [selectedFloorColor, setSelectedFloorColor] = useState<string>('');
   const [selectedObject, setSelectedObject] = useState<BattleObjectType>('torch');
@@ -172,6 +173,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
     scrollLeft: 0,
     scrollTop: 0,
   });
+  const lastRightClickTimeRef = useRef<number>(0);
 
   useEffect(() => {
     setColsInput(battlemap.cols);
@@ -192,7 +194,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
         setIsSpacePressed(true);
       }
       if (e.code === 'Escape') {
-        setBrushMode('tile');
+        setBrushMode('cursor');
         setEdgePreview([], null);
         edgeDragRef.current = null;
       }
@@ -264,6 +266,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
   }, [hoverCell, brushSize, brushMode, battlemap.cols, battlemap.rows]);
 
   const applyAtCell = (x: number, y: number) => {
+    if (brushMode === 'cursor') return;
     const idx = y * battlemap.cols + x;
     const cellKey = `${x},${y}`;
 
@@ -926,6 +929,18 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           {/* Row 1 Left: Böden + Bodenfarbe + Nebel + Pan */}
           <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setBrushMode('cursor')}
+              title="Mauszeiger (kein Werkzeug aktiv)"
+              className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                brushMode === 'cursor'
+                  ? 'bg-amber-600/30 text-amber-300 ring-1 ring-amber-500'
+                  : 'bg-[#0D1015] text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-800'
+              }`}
+            >
+              <span>Mauszeiger</span>
+            </button>
             <div className="flex items-center gap-1">
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Böden:
@@ -1857,10 +1872,28 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
 
                         if (e.button === 2) {
                           e.preventDefault();
-                          // Right click exits edge/room tool mode back to tile brush
-                          setBrushMode('tile');
-                          setEdgePreview([], null);
-                          edgeDragRef.current = null;
+                          const now = Date.now();
+                          if (now - lastRightClickTimeRef.current < 400) {
+                            // Double right click exits edge/room tool mode back to cursor
+                            setBrushMode('cursor');
+                            setEdgePreview([], null);
+                            edgeDragRef.current = null;
+                            lastRightClickTimeRef.current = 0;
+                          } else {
+                            lastRightClickTimeRef.current = now;
+                            const coords = getGridCoords(e.clientX, e.clientY);
+                            if (coords) {
+                              const startEdge = getNearestEdgeKey(e.clientX, e.clientY);
+                              edgeDragRef.current = {
+                                button: 'right',
+                                mode: 'line',
+                                startGx: coords.gx,
+                                startGy: coords.gy,
+                                startEdge,
+                              };
+                              setEdgePreview(startEdge ? [startEdge] : [], 'erase');
+                            }
+                          }
                           return;
                         }
 
@@ -1898,12 +1931,15 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                         applyAtCell(x, y);
                       } else if (e.button === 2) {
                         e.preventDefault();
-                        if (brushMode !== 'tile') {
-                          // Right click exits active tool/object selection mode back to tile brush
-                          setBrushMode('tile');
+                        const now = Date.now();
+                        if (now - lastRightClickTimeRef.current < 400) {
+                          // Double right click exits active tool/object selection mode back to cursor
+                          setBrushMode('cursor');
                           setEdgePreview([], null);
                           edgeDragRef.current = null;
+                          lastRightClickTimeRef.current = 0;
                         } else {
+                          lastRightClickTimeRef.current = now;
                           setIsRightPainting(true);
                           clearAtCell(x, y);
                         }

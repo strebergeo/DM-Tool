@@ -536,25 +536,57 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
       if (count === 0) {
         return (
           <svg viewBox="0 0 40 40" className={className}>
-            {/* Dragged smear mark across cell */}
             <path
-              d="M 4 24 C 10 18, 20 22, 36 16 L 36 24 C 22 28, 12 25, 4 30 Z"
-              fill="#580505"
-              opacity="0.85"
+              d="M 6 22 C 12 16, 22 24, 34 18 L 34 26 C 22 30, 12 24, 6 28 Z"
+              fill="#4A0505"
+              opacity="0.9"
             />
-            {/* Heavy smeared scrape lines */}
-            <path d="M 3 20 Q 18 21, 37 17" stroke="#450A0A" strokeWidth="2.8" strokeLinecap="round" />
-            <path d="M 4 24 Q 20 25, 37 21" stroke="#7F1D1D" strokeWidth="2.2" strokeLinecap="round" />
-            <path d="M 5 28 Q 19 28, 36 25" stroke="#991B1B" strokeWidth="1.6" strokeLinecap="round" />
-            {/* Dragged struggle streaks */}
-            <line x1="6" y1="17" x2="22" y2="15" stroke="#7F1D1D" strokeWidth="1" strokeLinecap="round" />
-            <line x1="9" y1="31" x2="28" y2="28" stroke="#580505" strokeWidth="1.1" strokeLinecap="round" />
-            {/* Droplets along drag vector */}
-            <circle cx="8" cy="13" r="1.2" fill="#7F1D1D" />
-            <circle cx="16" cy="11" r="0.9" fill="#580505" />
-            <circle cx="28" cy="11" r="1.1" fill="#7F1D1D" />
-            <circle cx="12" cy="34" r="1.3" fill="#6B0F1A" />
-            <circle cx="26" cy="33" r="1" fill="#7F1D1D" />
+            <path d="M 5 20 Q 20 23, 35 18" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
+            <path d="M 6 24 Q 21 26, 35 22" stroke="#7F1D1D" strokeWidth="3" strokeLinecap="round" fill="none" />
+            <circle cx="12" cy="15" r="1.5" fill="#7F1D1D" />
+            <circle cx="28" cy="28" r="1.8" fill="#580505" />
+          </svg>
+        );
+      }
+
+      // Horizontal straight
+      if ((left || right) && !up && !down) {
+        return (
+          <svg viewBox="0 0 40 40" className={className}>
+            <path
+              d="M 0 10 C 10 8, 30 12, 40 10 L 40 30 C 30 32, 10 28, 0 30 Z"
+              fill="#4A0505"
+              opacity="0.95"
+            />
+            <path
+              d="M 0 14 C 15 12, 25 18, 40 13 L 40 27 C 25 22, 15 28, 0 26 Z"
+              fill="#7F1D1D"
+              opacity="0.9"
+            />
+            <path d="M 0 17 Q 20 21, 40 17" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
+            <path d="M 0 21 Q 20 19, 40 22" stroke="#EF4444" strokeWidth="1.2" strokeLinecap="round" opacity="0.5" fill="none" />
+            <circle cx="20" cy="19" r="1.5" fill="#380404" />
+          </svg>
+        );
+      }
+
+      // Vertical straight
+      if ((up || down) && !left && !right) {
+        return (
+          <svg viewBox="0 0 40 40" className={className}>
+            <path
+              d="M 10 0 C 8 10, 12 30, 10 40 L 30 40 C 32 30, 28 10, 30 0 Z"
+              fill="#4A0505"
+              opacity="0.95"
+            />
+            <path
+              d="M 14 0 C 12 15, 18 25, 13 40 L 27 40 C 22 25, 28 15, 26 0 Z"
+              fill="#7F1D1D"
+              opacity="0.9"
+            />
+            <path d="M 17 0 Q 21 20, 17 40" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
+            <path d="M 21 0 Q 19 20, 22 40" stroke="#EF4444" strokeWidth="1.2" strokeLinecap="round" opacity="0.5" fill="none" />
+            <circle cx="20" cy="20" r="1.5" fill="#380404" />
           </svg>
         );
       }
@@ -563,18 +595,10 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
       if (left && down && !right && !up) {
         return (
           <svg viewBox="0 0 40 40" className={className}>
-            <path
-              d="M 0 12 Q 28 14, 28 40 L 14 40 Q 14 26, 0 26 Z"
-              fill="#580505"
-              opacity="0.82"
-            />
-            <path d="M 0 15 Q 25 17, 25 40" stroke="#450A0A" strokeWidth="2.8" strokeLinecap="round" fill="none" />
-            <path d="M 0 19 Q 21 21, 21 40" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" fill="none" />
-            <path d="M 0 23 Q 17 25, 17 40" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-            <ellipse cx="14" cy="24" rx="5" ry="4" fill="#3B0707" />
-            <circle cx="31" cy="32" r="1.2" fill="#7F1D1D" />
-            <circle cx="27" cy="12" r="1" fill="#580505" />
-            <circle cx="8" cy="35" r="1.3" fill="#7F1D1D" />
+            <path d="M 0 10 C 15 10, 30 20, 30 40 L 10 40 C 10 25, 5 15, 0 30 Z" fill="#4A0505" opacity="0.95" />
+            <path d="M 0 14 C 18 14, 26 22, 26 40 L 14 40 C 14 24, 8 18, 0 20 Z" fill="#7F1D1D" opacity="0.9" />
+            <path d="M 0 17 Q 18 17, 21 40" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
+            <circle cx="16" cy="28" r="1.5" fill="#380404" />
           </svg>
         );
       }
@@ -583,18 +607,10 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
       if (left && up && !right && !down) {
         return (
           <svg viewBox="0 0 40 40" className={className}>
-            <path
-              d="M 0 28 Q 28 26, 28 0 L 14 0 Q 14 14, 0 14 Z"
-              fill="#580505"
-              opacity="0.82"
-            />
-            <path d="M 0 25 Q 25 23, 25 0" stroke="#450A0A" strokeWidth="2.8" strokeLinecap="round" fill="none" />
-            <path d="M 0 21 Q 21 19, 21 0" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" fill="none" />
-            <path d="M 0 17 Q 17 15, 17 0" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-            <ellipse cx="14" cy="16" rx="5" ry="4" fill="#3B0707" />
-            <circle cx="31" cy="8" r="1.2" fill="#7F1D1D" />
-            <circle cx="27" cy="28" r="1" fill="#580505" />
-            <circle cx="8" cy="5" r="1.3" fill="#7F1D1D" />
+            <path d="M 0 30 C 15 30, 30 20, 30 0 L 10 0 C 10 15, 5 25, 0 10 Z" fill="#4A0505" opacity="0.95" />
+            <path d="M 0 26 C 18 26, 26 18, 26 0 L 14 0 C 14 16, 8 22, 0 20 Z" fill="#7F1D1D" opacity="0.9" />
+            <path d="M 0 23 Q 18 23, 21 0" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
+            <circle cx="16" cy="12" r="1.5" fill="#380404" />
           </svg>
         );
       }
@@ -603,18 +619,10 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
       if (right && down && !left && !up) {
         return (
           <svg viewBox="0 0 40 40" className={className}>
-            <path
-              d="M 40 12 Q 12 14, 12 40 L 26 40 Q 26 26, 40 26 Z"
-              fill="#580505"
-              opacity="0.82"
-            />
-            <path d="M 40 15 Q 15 17, 15 40" stroke="#450A0A" strokeWidth="2.8" strokeLinecap="round" fill="none" />
-            <path d="M 40 19 Q 19 21, 19 40" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" fill="none" />
-            <path d="M 40 23 Q 23 25, 23 40" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-            <ellipse cx="26" cy="24" rx="5" ry="4" fill="#3B0707" />
-            <circle cx="9" cy="32" r="1.2" fill="#7F1D1D" />
-            <circle cx="13" cy="12" r="1" fill="#580505" />
-            <circle cx="32" cy="35" r="1.3" fill="#7F1D1D" />
+            <path d="M 40 10 C 25 10, 10 20, 10 40 L 30 40 C 30 25, 35 15, 40 30 Z" fill="#4A0505" opacity="0.95" />
+            <path d="M 40 14 C 22 14, 14 22, 14 40 L 26 40 C 26 24, 32 18, 40 20 Z" fill="#7F1D1D" opacity="0.9" />
+            <path d="M 40 17 Q 22 17, 19 40" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
+            <circle cx="24" cy="28" r="1.5" fill="#380404" />
           </svg>
         );
       }
@@ -623,137 +631,33 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
       if (right && up && !left && !down) {
         return (
           <svg viewBox="0 0 40 40" className={className}>
-            <path
-              d="M 40 28 Q 12 26, 12 0 L 26 0 Q 26 14, 40 14 Z"
-              fill="#580505"
-              opacity="0.82"
-            />
-            <path d="M 40 25 Q 15 23, 15 0" stroke="#450A0A" strokeWidth="2.8" strokeLinecap="round" fill="none" />
-            <path d="M 40 21 Q 19 19, 19 0" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" fill="none" />
-            <path d="M 40 17 Q 23 15, 23 0" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" fill="none" />
-            <ellipse cx="26" cy="16" rx="5" ry="4" fill="#3B0707" />
-            <circle cx="9" cy="8" r="1.2" fill="#7F1D1D" />
-            <circle cx="13" cy="28" r="1" fill="#580505" />
-            <circle cx="32" cy="5" r="1.3" fill="#7F1D1D" />
+            <path d="M 40 30 C 25 30, 10 20, 10 0 L 30 0 C 30 15, 35 25, 40 10 Z" fill="#4A0505" opacity="0.95" />
+            <path d="M 40 26 C 22 26, 14 18, 14 0 L 26 0 C 26 16, 32 22, 40 20 Z" fill="#7F1D1D" opacity="0.9" />
+            <path d="M 40 23 Q 22 23, 19 0" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
+            <circle cx="24" cy="12" r="1.5" fill="#380404" />
           </svg>
         );
       }
 
-      // End-point (only 1 neighbor)
-      if (count === 1) {
-        if (left) {
-          return (
-            <svg viewBox="0 0 40 40" className={className}>
-              <ellipse cx="24" cy="20" rx="8" ry="6" fill="#450A0A" />
-              <path d="M 0 14 C 10 13, 18 16, 24 16 L 24 25 C 18 25, 10 27, 0 27 Z" fill="#580505" opacity="0.85" />
-              <path d="M 0 16 Q 14 17, 26 18" stroke="#450A0A" strokeWidth="2.5" strokeLinecap="round" />
-              <path d="M 0 20 Q 15 21, 28 21" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" />
-              <path d="M 0 24 Q 14 24, 25 23" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="28" y1="18" x2="34" y2="16" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <line x1="29" y1="21" x2="36" y2="21" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <line x1="27" y1="24" x2="33" y2="26" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <circle cx="32" cy="11" r="1.2" fill="#6B0F1A" />
-              <circle cx="14" cy="10" r="1" fill="#7F1D1D" />
-              <circle cx="15" cy="30" r="1.1" fill="#580505" />
-            </svg>
-          );
-        }
-        if (right) {
-          return (
-            <svg viewBox="0 0 40 40" className={className}>
-              <ellipse cx="16" cy="20" rx="8" ry="6" fill="#450A0A" />
-              <path d="M 40 14 C 30 13, 22 16, 16 16 L 16 25 C 22 25, 30 27, 40 27 Z" fill="#580505" opacity="0.85" />
-              <path d="M 40 16 Q 26 17, 14 18" stroke="#450A0A" strokeWidth="2.5" strokeLinecap="round" />
-              <path d="M 40 20 Q 25 21, 12 21" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" />
-              <path d="M 40 24 Q 26 24, 15 23" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="12" y1="18" x2="6" y2="16" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <line x1="11" y1="21" x2="4" y2="21" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <line x1="13" y1="24" x2="7" y2="26" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <circle cx="8" cy="11" r="1.2" fill="#6B0F1A" />
-              <circle cx="26" cy="10" r="1" fill="#7F1D1D" />
-              <circle cx="25" cy="30" r="1.1" fill="#580505" />
-            </svg>
-          );
-        }
-        if (up) {
-          return (
-            <svg viewBox="0 0 40 40" className={className}>
-              <ellipse cx="20" cy="24" rx="6" ry="8" fill="#450A0A" />
-              <path d="M 14 0 C 13 10, 16 18, 16 24 L 25 24 C 25 18, 27 10, 27 0 Z" fill="#580505" opacity="0.85" />
-              <path d="M 16 0 Q 17 14, 18 26" stroke="#450A0A" strokeWidth="2.5" strokeLinecap="round" />
-              <path d="M 20 0 Q 21 15, 21 28" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" />
-              <path d="M 24 0 Q 24 14, 23 25" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="18" y1="28" x2="16" y2="34" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <line x1="21" y1="29" x2="21" y2="36" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <line x1="24" y1="27" x2="26" y2="33" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <circle cx="11" cy="32" r="1.2" fill="#6B0F1A" />
-              <circle cx="10" cy="14" r="1" fill="#7F1D1D" />
-              <circle cx="30" cy="15" r="1.1" fill="#580505" />
-            </svg>
-          );
-        }
-        if (down) {
-          return (
-            <svg viewBox="0 0 40 40" className={className}>
-              <ellipse cx="20" cy="16" rx="6" ry="8" fill="#450A0A" />
-              <path d="M 14 40 C 13 30, 16 22, 16 16 L 25 16 C 25 22, 27 30, 27 40 Z" fill="#580505" opacity="0.85" />
-              <path d="M 16 40 Q 17 26, 18 14" stroke="#450A0A" strokeWidth="2.5" strokeLinecap="round" />
-              <path d="M 20 40 Q 21 25, 21 12" stroke="#7F1D1D" strokeWidth="2" strokeLinecap="round" />
-              <path d="M 24 40 Q 24 26, 23 15" stroke="#991B1B" strokeWidth="1.5" strokeLinecap="round" />
-              <line x1="18" y1="12" x2="16" y2="6" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <line x1="21" y1="11" x2="21" y2="4" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <line x1="24" y1="13" x2="26" y2="7" stroke="#7F1D1D" strokeWidth="1.4" strokeLinecap="round" />
-              <circle cx="11" cy="8" r="1.2" fill="#6B0F1A" />
-              <circle cx="10" cy="26" r="1" fill="#7F1D1D" />
-              <circle cx="30" cy="25" r="1.1" fill="#580505" />
-            </svg>
-          );
-        }
-      }
-
-      // Vertical straight
-      if ((up || down) && !left && !right) {
-        return (
-          <svg viewBox="0 0 40 40" className={className}>
-            <path
-              d="M 13 0 C 14 12, 12 26, 14 40 L 27 40 C 26 28, 28 14, 27 0 Z"
-              fill="#580505"
-              opacity="0.85"
-            />
-            <path d="M 15 0 Q 17 20, 16 40" stroke="#450A0A" strokeWidth="2.8" strokeLinecap="round" />
-            <path d="M 19 0 Q 20 18, 21 40" stroke="#7F1D1D" strokeWidth="2.2" strokeLinecap="round" />
-            <path d="M 24 0 Q 23 22, 25 40" stroke="#991B1B" strokeWidth="1.6" strokeLinecap="round" />
-            <circle cx="8" cy="14" r="1.1" fill="#7F1D1D" />
-            <circle cx="7" cy="28" r="0.8" fill="#580505" />
-            <circle cx="32" cy="12" r="1.2" fill="#6B0F1A" />
-            <circle cx="33" cy="26" r="0.9" fill="#7F1D1D" />
-          </svg>
-        );
-      }
-
-      // Horizontal straight / T-crossing / crossroad
+      // T-crossing / crossroad / multi-direction
       return (
         <svg viewBox="0 0 40 40" className={className}>
           <path
-            d="M 0 13 C 12 14, 26 12, 40 14 L 40 27 C 28 26, 14 28, 0 27 Z"
-            fill="#580505"
-            opacity="0.85"
+            d="M 0 10 C 10 12, 30 10, 40 12 L 40 28 C 30 30, 10 28, 0 30 Z"
+            fill="#4A0505"
+            opacity="0.95"
           />
           {up && (
-            <path d="M 13 0 L 13 16 L 27 16 L 27 0 Z" fill="#580505" opacity="0.85" />
+            <path d="M 10 0 L 10 20 L 30 20 L 30 0 Z" fill="#4A0505" opacity="0.95" />
           )}
           {down && (
-            <path d="M 13 40 L 13 24 L 27 24 L 27 40 Z" fill="#580505" opacity="0.85" />
+            <path d="M 10 40 L 10 20 L 30 20 L 30 40 Z" fill="#4A0505" opacity="0.95" />
           )}
-          <path d="M 0 16 Q 20 17, 40 15" stroke="#450A0A" strokeWidth="2.8" strokeLinecap="round" />
-          <path d="M 0 20 Q 20 21, 40 20" stroke="#7F1D1D" strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M 0 24 Q 20 23, 40 25" stroke="#991B1B" strokeWidth="1.6" strokeLinecap="round" />
-          {up && <path d="M 20 0 L 20 20" stroke="#7F1D1D" strokeWidth="2.2" strokeLinecap="round" />}
-          {down && <path d="M 20 20 L 20 40" stroke="#7F1D1D" strokeWidth="2.2" strokeLinecap="round" />}
-          <circle cx="14" cy="8" r="1.1" fill="#7F1D1D" />
-          <circle cx="28" cy="7" r="0.8" fill="#580505" />
-          <circle cx="12" cy="32" r="1.2" fill="#6B0F1A" />
-          <circle cx="26" cy="33" r="0.9" fill="#7F1D1D" />
+          <path d="M 0 17 Q 20 21, 40 17" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
+          {up && <path d="M 20 0 L 20 20" stroke="#380404" strokeWidth="3.5" strokeLinecap="round" fill="none" />}
+          {down && <path d="M 20 20 L 20 40" stroke="#380404" strokeWidth="3.5" strokeLinecap="round" fill="none" />}
+          <ellipse cx="20" cy="20" rx="5" ry="4" fill="#2B0505" />
+          <circle cx="20" cy="20" r="1.8" fill="#EF4444" opacity="0.65" />
         </svg>
       );
     }
