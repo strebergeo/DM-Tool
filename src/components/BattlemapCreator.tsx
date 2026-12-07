@@ -1765,8 +1765,8 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
           <div
             ref={containerRef}
             onMouseDown={(e) => {
-              if (e.button === 1 || e.button === 2 || isSpacePressed || brushMode === 'pan') {
-                if (e.button === 2) {
+              if (e.button === 1 || (e.button === 2 && brushMode !== 'edge' && brushMode !== 'room') || isSpacePressed || brushMode === 'pan') {
+                if (e.button === 2 && brushMode !== 'edge' && brushMode !== 'room') {
                   e.preventDefault();
                   rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, cellX: 0, cellY: 0, hasDragged: false };
                 }
@@ -1912,22 +1912,22 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                       }
                       if (e.button === 2) {
                         e.preventDefault();
-                        rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, cellX: x, cellY: y, hasDragged: false };
-                        handlePanStart(e.clientX, e.clientY);
                         if (brushMode === 'edge' || brushMode === 'room') {
                           const coords = getGridCoords(e.clientX, e.clientY);
-                          if (coords) {
-                            const startEdge = getNearestEdgeKey(e.clientX, e.clientY);
-                            edgeDragRef.current = {
-                              button: 'right',
-                              mode: brushMode === 'room' ? 'room' : 'line',
-                              startGx: coords.gx,
-                              startGy: coords.gy,
-                              startEdge,
-                            };
-                            setEdgePreview(startEdge ? [startEdge] : [], 'erase');
-                          }
+                          if (!coords) return;
+                          const startEdge = getNearestEdgeKey(e.clientX, e.clientY);
+                          edgeDragRef.current = {
+                            button: 'right',
+                            mode: brushMode === 'room' ? 'room' : 'line',
+                            startGx: coords.gx,
+                            startGy: coords.gy,
+                            startEdge,
+                          };
+                          setEdgePreview(startEdge ? [startEdge] : [], 'erase');
+                          return;
                         }
+                        rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, cellX: x, cellY: y, hasDragged: false };
+                        handlePanStart(e.clientX, e.clientY);
                         return;
                       }
                       if (e.button === 0) {
