@@ -675,26 +675,40 @@ function DmWorkbench() {
                   })}
                 </div>
 
-                <div className="mt-2 flex gap-2 border-t border-slate-800 pt-2">
+                <div className="mt-2 flex flex-col gap-2 border-t border-slate-800 pt-2">
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCampaignDropdownOpen(false);
+                        setNewCampaignModalOpen(true);
+                      }}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#D4A14B] text-xs font-semibold text-[#0D1015] hover:bg-[#E0B15E]"
+                    >
+                      <FolderPlus className="h-3.5 w-3.5" />
+                      Neue Kampagne
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-[#0D1015] text-xs font-semibold text-slate-200 hover:border-slate-500 hover:text-white"
+                      title="Kampagne aus JSON-Datei importieren"
+                    >
+                      <Upload className="h-3.5 w-3.5 text-[#D4A14B]" />
+                      Importieren
+                    </button>
+                  </div>
                   <button
                     type="button"
                     onClick={() => {
                       setCampaignDropdownOpen(false);
-                      setNewCampaignModalOpen(true);
+                      quitApp();
                     }}
-                    className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg bg-[#D4A14B] text-xs font-semibold text-[#0D1015] hover:bg-[#E0B15E]"
+                    className="flex h-8 w-full items-center justify-center gap-1.5 rounded-lg border border-red-900/60 bg-red-950/40 text-xs font-semibold text-red-200 hover:bg-red-900/60 hover:text-white transition-colors"
+                    title="Programm komplett beenden (verhindert Taskmanager-Hänger)"
                   >
-                    <FolderPlus className="h-3.5 w-3.5" />
-                    Neue Kampagne
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    className="flex h-8 flex-1 items-center justify-center gap-1.5 rounded-lg border border-slate-700 bg-[#0D1015] text-xs font-semibold text-slate-200 hover:border-slate-500 hover:text-white"
-                    title="Kampagne aus JSON-Datei importieren"
-                  >
-                    <Upload className="h-3.5 w-3.5 text-[#D4A14B]" />
-                    Importieren
+                    <Power className="h-3.5 w-3.5 text-red-400" />
+                    Meisterschirm beenden
                   </button>
                   <input
                     ref={fileInputRef}
