@@ -48,6 +48,7 @@ import {
   hasLineOfSight,
   isTokenVisibleToPlayers,
 } from '../utils/lineOfSight';
+import { MapViewport, useMapCamera } from './MapViewport';
 import {
   createAdjacentFloor,
   findAdjacentFloorForStair,
@@ -139,23 +140,22 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
   const [contextMenu, setContextMenu] = useState<ContextMenuState | null>(null);
   const [monsterQuery, setMonsterQuery] = useState('');
   const [customTokenName, setCustomTokenName] = useState('Wache');
-  const [cellPx, setCellPx] = useState<number>(42);
   const [previewPlayerView, setPreviewPlayerView] = useState(false);
   const [isSpacePressed, setIsSpacePressed] = useState(false);
-  const [isPanning, setIsPanning] = useState(false);
 
   const { visibleCells, torchLight, torchColorLight } = useMemo(
     () => computePlayerVisibilityAndLight(battlemap),
     [battlemap]
   );
 
-  const containerRef = useRef<HTMLDivElement>(null);
-  const panStartRef = useRef<{ x: number; y: number; scrollLeft: number; scrollTop: number }>({
-    x: 0,
-    y: 0,
-    scrollLeft: 0,
-    scrollTop: 0,
+  // Feste Bühne: Kachelgröße (cellPx), Verschieben und Zoomen kommen aus der gemeinsamen Kamera
+  const camera = useMapCamera({
+    cols: battlemap.cols,
+    rows: battlemap.rows,
+    resetKey: battlemap.id,
   });
+  const cellPx = camera.cellPx;
+  const isPanning = camera.isPanning;
 
   const toggleDoor = (cellIdx: number) => {
     const currentOpen = battlemap.openDoors ?? [];
@@ -182,28 +182,12 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
   };
 
   const handlePanStart = (clientX: number, clientY: number) => {
-    if (!containerRef.current) return;
-    setIsPanning(true);
-    panStartRef.current = {
-      x: clientX,
-      y: clientY,
-      scrollLeft: containerRef.current.scrollLeft,
-      scrollTop: containerRef.current.scrollTop,
-    };
-  };
-
-  const handlePanMove = (clientX: number, clientY: number) => {
-    if (!isPanning || !containerRef.current) return;
-    const dx = clientX - panStartRef.current.x;
-    const dy = clientY - panStartRef.current.y;
-    containerRef.current.scrollLeft = panStartRef.current.scrollLeft - dx;
-    containerRef.current.scrollTop = panStartRef.current.scrollTop - dy;
+    camera.beginPan(clientX, clientY);
   };
 
   const lastStairTransferRef = useRef<{ tokenId: string; time: number } | null>(null);
 
   const handlePanEnd = () => {
-    setIsPanning(false);
     if (draggingTokenId) {
       const draggedTok = battlemap.tokens.find((t) => t.id === draggingTokenId);
       const cellObj = draggedTok ? battlemap.objects?.[`${draggedTok.x},${draggedTok.y}`] : undefined;
@@ -242,37 +226,14 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
     }
   };
 
+  // Pfeil-Knöpfe: Ansicht schwenken (positive Werte = nach rechts/unten schauen)
   const scrollByOffset = (dx: number, dy: number) => {
-    containerRef.current?.scrollBy({ left: dx, top: dy, behavior: 'smooth' });
+    camera.panBy(-dx, -dy);
   };
 
   const scrollToCenter = () => {
-    if (!containerRef.current) return;
-    const maxScrollX = containerRef.current.scrollWidth - containerRef.current.clientWidth;
-    const maxScrollY = containerRef.current.scrollHeight - containerRef.current.clientHeight;
-    containerRef.current.scrollTo({
-      left: Math.max(0, maxScrollX / 2),
-      top: Math.max(0, maxScrollY / 2),
-      behavior: 'auto',
-    });
+    camera.fit();
   };
-
-  useEffect(() => {
-    if (!containerRef.current) return;
-    const el = containerRef.current;
-    const w = el.clientWidth - 24;
-    const h = el.clientHeight - 24;
-    if (w > 0 && h > 0) {
-      const fitX = w / battlemap.cols;
-      const fitY = h / battlemap.rows;
-      const best = Math.floor(Math.min(fitX, fitY));
-      setCellPx(Math.max(36, Math.min(72, best)));
-    }
-  }, [battlemap.id, battlemap.cols, battlemap.rows]);
-
-  useEffect(() => {
-    scrollToCenter();
-  }, [battlemap.id, cellPx]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -298,7 +259,6 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
     const onKeyUp = (e: KeyboardEvent) => {
       if (e.code === 'Space') {
         setIsSpacePressed(false);
-        setIsPanning(false);
       }
     };
     const onWindowClick = () => setContextMenu(null);
@@ -831,7 +791,7 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
           <div className="flex items-center gap-1 text-xs text-slate-400">
             <button
               type="button"
-              onClick={() => setCellPx((p) => Math.max(20, p - 4))}
+              onClick={() => camera.zoomBy(1 / 1.15)}
               className="h-9 w-8 rounded-lg border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
               title="Kleiner"
             >
@@ -842,7 +802,7 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
             </span>
             <button
               type="button"
-              onClick={() => setCellPx((p) => Math.min(84, p + 4))}
+              onClick={() => camera.zoomBy(1.15)}
               className="h-9 w-8 rounded-lg border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
               title="Größer"
             >
@@ -1057,31 +1017,22 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
           )}
 
           <div className="relative">
-            <div
-              ref={containerRef}
+            <MapViewport
+              camera={camera}
               onMouseDown={(e) => {
                 if (e.button === 1 || isSpacePressed || tool === 'pan') {
                   e.preventDefault();
                   handlePanStart(e.clientX, e.clientY);
                 }
               }}
-              onMouseMove={(e) => {
-                if (isPanning) {
-                  handlePanMove(e.clientX, e.clientY);
-                }
-              }}
               onMouseUp={handlePanEnd}
-              className={`overflow-auto rounded-lg border border-slate-800 bg-[#080B10] p-3 ${
+              className={
                 isSpacePressed || tool === 'pan'
                   ? isPanning
                     ? 'cursor-grabbing'
                     : 'cursor-grab'
                   : ''
-              }`}
-              style={{
-                maxHeight: 'calc(100vh - 260px)',
-                minHeight: '380px',
-              }}
+              }
             >
               <div
                 onDoubleClick={() => {
@@ -1557,7 +1508,7 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
                 </>
               )}
             </div>
-          </div>
+            </MapViewport>
 
           {/* Quick Floating Pan Controls & Center Button */}
           <div className="pointer-events-auto absolute bottom-4 right-4 z-20 flex items-center gap-1 rounded-xl border border-slate-700/80 bg-[#161B22]/90 p-1.5 shadow-xl backdrop-blur-md">
@@ -1598,12 +1549,12 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
             <div className="mx-1 h-6 w-px bg-slate-700" />
             <button
               type="button"
-              title="Auf Kartenmitte zentrieren"
+              title="Ganze Karte einpassen und zentrieren"
               onClick={scrollToCenter}
               className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0D1015] px-2 text-[11px] font-medium text-slate-200 transition-colors hover:border-[#D4A14B] hover:text-white"
             >
               <Crosshair className="h-3.5 w-3.5 text-[#D4A14B]" />
-              <span>Zentrieren</span>
+              <span>Einpassen</span>
             </button>
           </div>
         </div>

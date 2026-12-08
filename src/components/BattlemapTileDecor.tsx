@@ -215,9 +215,11 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
   y,
   allObjects,
 }) => {
+  // Gewählte Lichtfarbe – wird von allen Lichtquellen (Fackel, Lagerfeuer, Kohlebecken,
+  // Kristall, Kronleuchter, Leuchtpilze) übernommen. Ohne Auswahl: warmes Feuerlicht.
+  const preset = getTorchLightPreset(torchColor);
   switch (type) {
     case 'torch': {
-      const preset = getTorchLightPreset(torchColor);
       return (
         <svg viewBox="0 0 40 40" className={className}>
           <circle cx="20" cy="18" r="14" fill={`rgba(${preset.rgb}, 0.28)`} />
@@ -324,10 +326,10 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
     case 'campfire':
       return (
         <svg viewBox="0 0 40 40" className={className}>
-          <circle cx="20" cy="22" r="12" fill="rgba(249,115,22,0.2)" />
+          <circle cx="20" cy="22" r="12" fill={`rgba(${preset.rgb}, 0.2)`} />
           <path d="M12 28 L28 26 M14 24 L26 28" stroke="#451A03" strokeWidth="3" strokeLinecap="round" />
-          <path d="M20 9 C16 16, 14 18, 17 24 C20 27, 23 25, 25 21 C27 17, 24 13, 20 9 Z" fill="#F97316" opacity="0.9" />
-          <path d="M20 14 C18 18, 17 20, 19 22 C21 24, 22 22, 23 20 C24 18, 22 16, 20 14 Z" fill="#FACC15" />
+          <path d="M20 9 C16 16, 14 18, 17 24 C20 27, 23 25, 25 21 C27 17, 24 13, 20 9 Z" fill={preset.hex} opacity="0.9" />
+          <path d="M20 14 C18 18, 17 20, 19 22 C21 24, 22 22, 23 20 C24 18, 22 16, 20 14 Z" fill={preset.coreHex} />
         </svg>
       );
 
@@ -337,19 +339,20 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
           <ellipse cx="20" cy="30" rx="10" ry="4" fill="rgba(0,0,0,0.4)" />
           <path d="M11 18 L14 28 L26 28 L29 18 Z" fill="#334155" stroke="#1E293B" strokeWidth="1.2" />
           <ellipse cx="20" cy="18" rx="9" ry="3" fill="#0F172A" />
-          <ellipse cx="20" cy="18" rx="7" ry="2" fill="#EA580C" />
-          <path d="M17 12 C15 15, 17 17, 20 14 C23 17, 25 15, 23 12 Z" fill="#F97316" />
+          <ellipse cx="20" cy="18" rx="7" ry="2" fill={preset.hex} opacity="0.85" />
+          <path d="M17 12 C15 15, 17 17, 20 14 C23 17, 25 15, 23 12 Z" fill={preset.hex} />
+          <path d="M19 13 C18.5 15, 19.5 16, 20 15 C20.5 16, 21.5 15, 21 13 Z" fill={preset.coreHex} />
         </svg>
       );
 
     case 'magic_crystal':
       return (
         <svg viewBox="0 0 40 40" className={className}>
-          <ellipse cx="20" cy="32" rx="8" ry="4" fill="rgba(56,189,248,0.25)" />
-          <polygon points="20,6 14,24 20,30 26,24" fill="#38BDF8" stroke="#0284C7" strokeWidth="1" />
-          <polygon points="20,6 17,24 20,30" fill="#7DD3FC" opacity="0.8" />
-          <polygon points="12,14 9,28 15,31" fill="#818CF8" stroke="#4F46E5" strokeWidth="0.8" opacity="0.9" />
-          <polygon points="28,16 25,30 31,28" fill="#C084FC" stroke="#9333EA" strokeWidth="0.8" opacity="0.9" />
+          <ellipse cx="20" cy="32" rx="8" ry="4" fill={`rgba(${preset.rgb}, 0.25)`} />
+          <polygon points="20,6 14,24 20,30 26,24" fill={preset.hex} stroke="rgba(15,23,42,0.45)" strokeWidth="1" />
+          <polygon points="20,6 17,24 20,30" fill={preset.coreHex} opacity="0.8" />
+          <polygon points="12,14 9,28 15,31" fill={preset.hex} stroke="rgba(15,23,42,0.45)" strokeWidth="0.8" opacity="0.75" />
+          <polygon points="28,16 25,30 31,28" fill={preset.hex} stroke="rgba(15,23,42,0.45)" strokeWidth="0.8" opacity="0.9" />
         </svg>
       );
 
@@ -358,10 +361,18 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
         <svg viewBox="0 0 40 40" className={className}>
           <circle cx="20" cy="20" r="14" fill="none" stroke="#334155" strokeWidth="2" strokeDasharray="3 3" />
           <circle cx="20" cy="20" r="3" fill="#1E293B" />
-          <circle cx="20" cy="7" r="2" fill="#F59E0B" />
-          <circle cx="8" cy="20" r="2" fill="#F59E0B" />
-          <circle cx="32" cy="20" r="2" fill="#F59E0B" />
-          <circle cx="20" cy="33" r="2" fill="#F59E0B" />
+          <circle cx="20" cy="7" r="4" fill={`rgba(${preset.rgb}, 0.3)`} />
+          <circle cx="8" cy="20" r="4" fill={`rgba(${preset.rgb}, 0.3)`} />
+          <circle cx="32" cy="20" r="4" fill={`rgba(${preset.rgb}, 0.3)`} />
+          <circle cx="20" cy="33" r="4" fill={`rgba(${preset.rgb}, 0.3)`} />
+          <circle cx="20" cy="7" r="2" fill={preset.hex} />
+          <circle cx="8" cy="20" r="2" fill={preset.hex} />
+          <circle cx="32" cy="20" r="2" fill={preset.hex} />
+          <circle cx="20" cy="33" r="2" fill={preset.hex} />
+          <circle cx="20" cy="7" r="0.9" fill={preset.coreHex} />
+          <circle cx="8" cy="20" r="0.9" fill={preset.coreHex} />
+          <circle cx="32" cy="20" r="0.9" fill={preset.coreHex} />
+          <circle cx="20" cy="33" r="0.9" fill={preset.coreHex} />
         </svg>
       );
 
@@ -464,12 +475,12 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
     case 'glow_mushroom':
       return (
         <svg viewBox="0 0 40 40" className={className}>
-          <ellipse cx="20" cy="30" rx="9" ry="4" fill="rgba(147,51,234,0.25)" />
+          <ellipse cx="20" cy="30" rx="9" ry="4" fill={`rgba(${preset.rgb}, 0.25)`} />
           <path d="M18 20 L18 32 M22 22 L22 32" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
-          <path d="M13 18 C13 10, 27 10, 27 18 Z" fill="#9333EA" stroke="#6B21A8" strokeWidth="1" />
-          <circle cx="17" cy="14" r="1" fill="#F3E8FF" />
-          <circle cx="23" cy="15" r="1.2" fill="#F3E8FF" />
-          <circle cx="20" cy="12" r="0.8" fill="#F3E8FF" />
+          <path d="M13 18 C13 10, 27 10, 27 18 Z" fill={preset.hex} stroke="rgba(15,23,42,0.45)" strokeWidth="1" />
+          <circle cx="17" cy="14" r="1" fill={preset.coreHex} />
+          <circle cx="23" cy="15" r="1.2" fill={preset.coreHex} />
+          <circle cx="20" cy="12" r="0.8" fill={preset.coreHex} />
         </svg>
       );
 
