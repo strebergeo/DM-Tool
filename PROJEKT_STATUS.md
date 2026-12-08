@@ -53,10 +53,11 @@ auf einem zweiten Monitor**. Entwickelt vom Nutzer (DM) zusammen mit KI-Assisten
   - *Fallen & Gefahren*: Bärenfalle, Stachelfalle, Magische Glyphe, Spinnweben.
   - *Blut & Knochen*: Skelett, Grab, Grabstein, Blutspritzer, Blutspur, Blutlache.
 - **Steuerung & Maus:** 
-  - Im **Map-Creator**: Rechte Maustaste gedrückt halten + ziehen verschiebt die Map. Im Wand/Kanten-Modus (`edge`/`room`) zieht die rechte Maustaste stattdessen Wände zum Löschen auf.
+  - Im **Map-Creator**: Rechte Maustaste gedrückt halten + über Zellen ziehen **löscht fortlaufend alle überfahrenen Objekte** (kein Pan mehr per rechter Maustaste). Verschieben der Map: mittlere Maustaste, Leertaste gedrückt oder Werkzeug „Verschieben“ (`pan`). Im Wand/Kanten-Modus (`edge`/`room`) zieht die rechte Maustaste weiterhin Wände zum Löschen auf.
   - Auf der **Battlemap (Spielmodus)**: Rechte Maustaste öffnet das Kontextmenü (kein Pan per rechter Maustaste).
-  - **Doppel-Rechtsklick**: Verlässt aktive Werkzeuge zurück zum Mauszeiger (`cursor`).
+  - **Doppel-Rechtsklick** (zweimal auf dieselbe Zelle innerhalb 400 ms): Verlässt aktive Werkzeuge zurück zum Mauszeiger (`cursor`).
   - **Einzelner Rechtsklick**: Löscht gezielt Objekte oder radiert Wände/Kanten.
+- **Creator-Listener mit `[]`-Abhängigkeiten** (z. B. `window`-mouseup) dürfen keine Funktionen aufrufen, die `battlemap` lesen, außer über Refs (`commitEdgeDragRef`), sonst arbeiten sie mit veraltetem Zustand. Rechtsklick-Löschen läuft deshalb über `rightEraseMapRef` (laufend aktualisierte Karte während des Ziehens).
 - **Sichtlinie & Kollision:** Spieler-Tokens können nicht durch Mauern, Fenster oder geschlossene Türen gezogen werden.
 - **Sync 2. Monitor:** `BroadcastChannel('meisterschirm_battlemap_sync')` + `localStorage`-Key `dm_battlemap` (spielersichere Karte, Monsterwerte entfernt).
 - `localStorage`-Keys: `dm_campaigns_list_v1`, `dm_active_campaign_id`, `dm_active_section`, `dm_battlemap`, `dm_show_grid`.
@@ -68,9 +69,14 @@ auf einem zweiten Monitor**. Entwickelt vom Nutzer (DM) zusammen mit KI-Assisten
 | 2026-12-06 | KI-Assistent vorerst aus dem Grundgerüst genommen | kein API-Schlüssel in Weitergabe-Version; evtl. später als Modul (siehe Backlog) |
 | 2026-12-06 | Karteneditor, Battlemap, Map-Creator bleiben vollständig erhalten | Kernfunktionen des Nutzers |
 | 2026-12-07 | Auto-Fit Kachelgröße + zentrierter Start | Map-Editor und Spielmodus starten zentriert und passen sich ohne Scrollen an die Bildschirmauflösung an |
+| 2026-12-08 | Rechte Maustaste im Creator = Löschpinsel statt Pan | Mehrere Objekte lassen sich in einem Zug entfernen; Pan bleibt über Mittelklick/Leertaste/Werkzeug erreichbar |
+| 2026-12-08 | Lichtfarbe gilt für alle Lichtquellen, Standard bleibt Warm (Amber) | Einheitliches Verhalten; Kristall und Leuchtpilze haben keine eigene Standardfarbe mehr |
 | 2026-12-08 | Kategorisierte Objekt-Dropdowns im Map-Creator | Über 35 Objekte übersichtlich in Kategorien (Licht, Möbel, Dungeon, Natur, Fallen, Blut) eingeteilt für einfache Einrichtung von Häusern & Dungeons |
 
 ## 7. Changelog (neueste zuerst)
+- **2026-12-08** Map-Creator: Rechte Maustaste gedrückt halten löscht jetzt mehrere Objekte beim Darüberziehen, das Verschieben per rechter Maustaste wurde entfernt (Pan weiter per Mittelklick, Leertaste oder Werkzeug „Verschieben“). Doppel-Rechtsklick zum Verlassen des Werkzeugs gilt nur noch für dieselbe Zelle.
+- **2026-12-08** Rechtsklick-Löschen im Map-Creator: Fehler behoben, bei dem ein zuvor gelöschtes Objekt beim nächsten Löschen wieder auftauchte. Ursache: Der einmalig registrierte `window`-mouseup-Listener rief eine veraltete `clearAtCell`-Version (alter `battlemap`-Stand) auf. Jetzt über `clearAtCellRef` immer die aktuelle Version.
+- **2026-12-08** Lichtfarbe wirkt jetzt auf alle Lichtquellen (Fackel, Lagerfeuer, Kohlebecken, Magischer Kristall, Kronleuchter, Leuchtpilze): Icon, Leuchtschein und Lichtkegel nutzen die gewählte Farbe (`BattleObjectIcon` in `BattlemapTileDecor.tsx`). Die Lichtfarben-Auswahl erscheint in jeder Kategorie mit Lichtquellen (auch *Natur & Gelände* für Leuchtpilze); Vorschau-Icons im Dropdown zeigen die gewählte Farbe.
 - **2026-12-08** Rechtsklick-Objektlöschung im Map-Creator korrigiert (Ereignisweiterleitung an Container behoben, sodass platzierte Möbel, Lichtquellen und Dungeon-Objekte nun präzise per Rechtsklick gelöscht werden).
 - **2026-12-08** Über 35 neue & erweiterte Objekte mit logischen Kategorien (*Lichtquellen*, *Möbel*, *Dungeon & Gruft*, *Natur & Gelände*, *Fallen & Gefahren*, *Blut & Knochen*) und Dropdown-Popovern im Map-Creator ergänzt.
 - **2026-12-07** Verschieben (Pan) per gedrückter rechter Maustaste im Map-Creator (außer im Wandmodus) und exklusives Kontextmenü auf der Battlemap.
