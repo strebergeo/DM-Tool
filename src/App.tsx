@@ -47,6 +47,7 @@ import {
   isCreatorListed,
   isPlayListed,
   isStandardBattleMap,
+  MAX_CUSTOM_BATTLEMAP_SIZE,
 } from './data/mapPresets';
 import { useLocalStorage } from './hooks/useLocalStorage';
 import { createId, rollD20 } from './utils/dice';
@@ -304,7 +305,7 @@ function DmWorkbench() {
   useEffect(() => {
     if (section !== 'battlemap_creator') return;
     if (creatorMaps.length === 0 && !newMap) {
-      const fresh = createEmptyBattleMap('Neue Battlemap');
+      const fresh = createEmptyBattleMap('Neue Battlemap', MAX_CUSTOM_BATTLEMAP_SIZE, MAX_CUSTOM_BATTLEMAP_SIZE);
       setNewMap(fresh);
       setCreatorMapId(fresh.id);
     }
