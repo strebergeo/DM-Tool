@@ -344,6 +344,179 @@ export function resizeBattleMap(
   };
 }
 
+/**
+ * Schneidet eine Karte auf den bearbeiteten Bereich zu (Böden, Objekte, Farben, Kanten,
+ * Startposition und Spielfiguren – über alle Ebenen). Alle Koordinaten werden passend
+ * verschoben. Standard-Karten bleiben unverändert; die Mindestgröße (8×6) bleibt erhalten.
+ */
+export function cropBattleMapToContent(map: BattleMapState): BattleMapState {
+  if (isStandardBattleMap(map)) return map;
+
+  type Layer = Pick<
+    BattleMapState,
+    | 'tiles'
+    | 'fog'
+    | 'tokens'
+    | 'edges'
+    | 'openEdgeDoors'
+    | 'tileColors'
+    | 'objects'
+    | 'torchColors'
+    | 'openDoors'
+    | 'startPosition'
+  >;
+  const layers: Layer[] = [map, ...(map.floors ?? [])];
+
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  const include = (x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return;
+    if (x < minX) minX = x;
+    if (y < minY) minY = y;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  };
+  const includeCellKeys = (source?: Record<string, unknown>) => {
+    if (!source) return;
+    for (const key of Object.keys(source)) {
+      const [xs, ys] = key.split(',');
+      include(Number(xs), Number(ys));
+    }
+  };
+
+  for (const layer of layers) {
+    for (let i = 0; i < layer.tiles.length; i++) {
+      if (layer.tiles[i] !== 'empty') include(i % map.cols, Math.floor(i / map.cols));
+    }
+    includeCellKeys(layer.objects);
+    includeCellKeys(layer.tileColors);
+    for (const key of Object.keys(layer.edges ?? {})) {
+      const [orient, coords] = key.split(':');
+      if (!coords) continue;
+      const [exs, eys] = coords.split(',');
+      const ex = Number(exs);
+      const ey = Number(eys);
+      if (orient === 'h') {
+        include(ex, ey - 1);
+        include(ex, ey);
+      } else if (orient === 'v') {
+        include(ex - 1, ey);
+        include(ex, ey);
+      }
+    }
+    for (const tok of layer.tokens) {
+      for (let dx = 0; dx < tok.size; dx++) {
+        for (let dy = 0; dy < tok.size; dy++) include(tok.x + dx, tok.y + dy);
+      }
+    }
+    if (layer.startPosition) include(layer.startPosition.x, layer.startPosition.y);
+  }
+
+  if (!Number.isFinite(minX)) return map;
+
+  // Mindestgröße einhalten
+  const MIN_COLS = 8;
+  const MIN_ROWS = 6;
+  if (maxX - minX + 1 < MIN_COLS) {
+    maxX = Math.min(map.cols - 1, minX + MIN_COLS - 1);
+    minX = Math.max(0, maxX - MIN_COLS + 1);
+  }
+  if (maxY - minY + 1 < MIN_ROWS) {
+    maxY = Math.min(map.rows - 1, minY + MIN_ROWS - 1);
+    minY = Math.max(0, maxY - MIN_ROWS + 1);
+  }
+  const cols = maxX - minX + 1;
+  const rows = maxY - minY + 1;
+  if (cols === map.cols && rows === map.rows) return map;
+
+  const shiftCellMap = <T,>(source?: Record<string, T>): Record<string, T> => {
+    const out: Record<string, T> = {};
+    if (!source) return out;
+    for (const [key, val] of Object.entries(source)) {
+      const [xs, ys] = key.split(',');
+      const nx = Number(xs) - minX;
+      const ny = Number(ys) - minY;
+      if (nx >= 0 && nx < cols && ny >= 0 && ny < rows) out[`${nx},${ny}`] = val;
+    }
+    return out;
+  };
+  const shiftEdgeKey = (key: string): string | null => {
+    const [orient, coords] = key.split(':');
+    if (!coords) return null;
+    const [exs, eys] = coords.split(',');
+    const nx = Number(exs) - minX;
+    const ny = Number(eys) - minY;
+    if (orient === 'h' && nx >= 0 && nx < cols && ny >= 0 && ny <= rows) return `h:${nx},${ny}`;
+    if (orient === 'v' && nx >= 0 && nx <= cols && ny >= 0 && ny < rows) return `v:${nx},${ny}`;
+    return null;
+  };
+
+  const shiftLayer = <TLayer extends Layer>(layer: TLayer): TLayer => {
+    const tiles: BattleTile[] = new Array(cols * rows).fill('empty');
+    const fog: boolean[] = new Array(cols * rows).fill(false);
+    for (let y = 0; y < rows; y++) {
+      for (let x = 0; x < cols; x++) {
+        const oldIdx = (y + minY) * map.cols + (x + minX);
+        tiles[y * cols + x] = layer.tiles[oldIdx] ?? 'empty';
+        fog[y * cols + x] = layer.fog[oldIdx] ?? false;
+      }
+    }
+
+    const edges: NonNullable<BattleMapState['edges']> = {};
+    for (const [key, val] of Object.entries(layer.edges ?? {})) {
+      const next = shiftEdgeKey(key);
+      if (next) edges[next] = val;
+    }
+    const openEdgeDoors = (layer.openEdgeDoors ?? [])
+      .map(shiftEdgeKey)
+      .filter((k): k is string => k !== null && Boolean(edges[k]));
+
+    const openDoors = (layer.openDoors ?? [])
+      .map((idx) => {
+        const nx = (idx % map.cols) - minX;
+        const ny = Math.floor(idx / map.cols) - minY;
+        return nx >= 0 && nx < cols && ny >= 0 && ny < rows ? ny * cols + nx : -1;
+      })
+      .filter((idx) => idx >= 0);
+
+    const tokens = layer.tokens.map((tok) => ({
+      ...tok,
+      x: Math.min(cols - tok.size, Math.max(0, tok.x - minX)),
+      y: Math.min(rows - tok.size, Math.max(0, tok.y - minY)),
+    }));
+
+    const start = layer.startPosition
+      ? { x: layer.startPosition.x - minX, y: layer.startPosition.y - minY }
+      : undefined;
+    const startInside =
+      start && start.x >= 0 && start.x < cols && start.y >= 0 && start.y < rows ? start : undefined;
+
+    return {
+      ...layer,
+      tiles,
+      fog,
+      tokens,
+      edges,
+      openEdgeDoors,
+      openDoors,
+      tileColors: shiftCellMap(layer.tileColors),
+      objects: shiftCellMap(layer.objects),
+      torchColors: shiftCellMap(layer.torchColors),
+      startPosition: startInside,
+    };
+  };
+
+  return {
+    ...shiftLayer(map),
+    cols,
+    rows,
+    floors: map.floors?.map((floor) => shiftLayer(floor)),
+  };
+}
+
 export function createBattleMapPreset(
   preset: 'tavern' | 'dungeon' | 'forest_clearing' | 'dragon_lair'
 ): BattleMapState {
