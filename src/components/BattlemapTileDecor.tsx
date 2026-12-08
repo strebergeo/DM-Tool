@@ -1,6 +1,6 @@
 import React from 'react';
 import { BattleObjectType, BattleTile, TorchLightColor } from '../types/dnd';
-import { getTorchLightPreset } from '../data/battlemapTiles';
+import { getTorchLightPreset, isLightSource } from '../data/battlemapTiles';
 
 interface FloorTextureLayerProps {
   tile: BattleTile;
@@ -318,6 +318,202 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
           <circle cx="20" cy="25" r="9" fill="#15803D" />
           <circle cx="20" cy="18" r="8" fill="#22C55E" opacity="0.45" />
           <circle cx="20" cy="20" r="2.2" fill="#713F12" opacity="0.7" />
+        </svg>
+      );
+
+    case 'campfire':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <circle cx="20" cy="22" r="12" fill="rgba(249,115,22,0.2)" />
+          <path d="M12 28 L28 26 M14 24 L26 28" stroke="#451A03" strokeWidth="3" strokeLinecap="round" />
+          <path d="M20 9 C16 16, 14 18, 17 24 C20 27, 23 25, 25 21 C27 17, 24 13, 20 9 Z" fill="#F97316" opacity="0.9" />
+          <path d="M20 14 C18 18, 17 20, 19 22 C21 24, 22 22, 23 20 C24 18, 22 16, 20 14 Z" fill="#FACC15" />
+        </svg>
+      );
+
+    case 'brazier':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <ellipse cx="20" cy="30" rx="10" ry="4" fill="rgba(0,0,0,0.4)" />
+          <path d="M11 18 L14 28 L26 28 L29 18 Z" fill="#334155" stroke="#1E293B" strokeWidth="1.2" />
+          <ellipse cx="20" cy="18" rx="9" ry="3" fill="#0F172A" />
+          <ellipse cx="20" cy="18" rx="7" ry="2" fill="#EA580C" />
+          <path d="M17 12 C15 15, 17 17, 20 14 C23 17, 25 15, 23 12 Z" fill="#F97316" />
+        </svg>
+      );
+
+    case 'magic_crystal':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <ellipse cx="20" cy="32" rx="8" ry="4" fill="rgba(56,189,248,0.25)" />
+          <polygon points="20,6 14,24 20,30 26,24" fill="#38BDF8" stroke="#0284C7" strokeWidth="1" />
+          <polygon points="20,6 17,24 20,30" fill="#7DD3FC" opacity="0.8" />
+          <polygon points="12,14 9,28 15,31" fill="#818CF8" stroke="#4F46E5" strokeWidth="0.8" opacity="0.9" />
+          <polygon points="28,16 25,30 31,28" fill="#C084FC" stroke="#9333EA" strokeWidth="0.8" opacity="0.9" />
+        </svg>
+      );
+
+    case 'chandelier':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <circle cx="20" cy="20" r="14" fill="none" stroke="#334155" strokeWidth="2" strokeDasharray="3 3" />
+          <circle cx="20" cy="20" r="3" fill="#1E293B" />
+          <circle cx="20" cy="7" r="2" fill="#F59E0B" />
+          <circle cx="8" cy="20" r="2" fill="#F59E0B" />
+          <circle cx="32" cy="20" r="2" fill="#F59E0B" />
+          <circle cx="20" cy="33" r="2" fill="#F59E0B" />
+        </svg>
+      );
+
+    case 'bookshelf':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <rect x="7" y="6" width="26" height="28" rx="2" fill="#451A03" stroke="#291608" strokeWidth="1.5" />
+          <rect x="9" y="8" width="22" height="24" fill="#1E1006" />
+          <line x1="9" y1="16" x2="31" y2="16" stroke="#291608" strokeWidth="2" />
+          <line x1="9" y1="24" x2="31" y2="24" stroke="#291608" strokeWidth="2" />
+          <rect x="11" y="10" width="3" height="6" fill="#DC2626" />
+          <rect x="15" y="11" width="2" height="5" fill="#2563EB" />
+          <rect x="18" y="9" width="4" height="7" fill="#16A34A" />
+          <rect x="11" y="18" width="3" height="6" fill="#9333EA" />
+          <rect x="15" y="19" width="5" height="5" fill="#D97706" />
+        </svg>
+      );
+
+    case 'wardrobe':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <rect x="8" y="7" width="24" height="26" rx="2" fill="#5C3A1B" stroke="#2B1506" strokeWidth="1.5" />
+          <line x1="20" y1="7" x2="20" y2="33" stroke="#2B1506" strokeWidth="1.5" />
+          <circle cx="18" cy="20" r="1" fill="#D4A14B" />
+          <circle cx="22" cy="20" r="1" fill="#D4A14B" />
+        </svg>
+      );
+
+    case 'weapon_rack':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <rect x="10" y="8" width="20" height="24" rx="2" fill="#3E2723" stroke="#1B120E" strokeWidth="1.4" />
+          <line x1="14" y1="14" x2="26" y2="26" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
+          <circle cx="26" cy="26" r="1.5" fill="#B45309" />
+          <line x1="26" y1="14" x2="14" y2="26" stroke="#94A3B8" strokeWidth="2" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'desk':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <rect x="7" y="11" width="26" height="18" rx="2" fill="#78350F" stroke="#451A03" strokeWidth="1.4" />
+          <rect x="14" y="14" width="8" height="6" rx="0.5" fill="#FEF3C7" />
+          <circle cx="26" cy="17" r="2.5" fill="#0284C7" />
+        </svg>
+      );
+
+    case 'throne':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <ellipse cx="20" cy="30" rx="12" ry="6" fill="rgba(0,0,0,0.4)" />
+          <path d="M12 34 L12 10 C12 6, 28 6, 28 10 L28 34 Z" fill="#7F1D1D" stroke="#450A0A" strokeWidth="1.5" />
+          <path d="M14 32 L14 11 C14 8, 26 8, 26 11 L26 32 Z" fill="#991B1B" />
+          <rect x="10" y="24" width="20" height="8" rx="2" fill="#B91C1C" stroke="#450A0A" strokeWidth="1.2" />
+          <circle cx="20" cy="11" r="2.5" fill="#FBBF24" />
+        </svg>
+      );
+
+    case 'coffin':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <ellipse cx="20" cy="30" rx="11" ry="5" fill="rgba(0,0,0,0.4)" />
+          <polygon points="20,6 28,12 28,30 12,30 12,12" fill="#475569" stroke="#1E293B" strokeWidth="1.4" />
+          <polygon points="20,9 25,14 25,27 15,27 15,14" fill="#334155" />
+          <line x1="20" y1="12" x2="20" y2="25" stroke="#94A3B8" strokeWidth="1.2" />
+          <line x1="16" y1="16" x2="24" y2="16" stroke="#94A3B8" strokeWidth="1.2" />
+        </svg>
+      );
+
+    case 'cage':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <rect x="8" y="8" width="24" height="26" rx="2" fill="none" stroke="#334155" strokeWidth="2.5" />
+          <line x1="14" y1="8" x2="14" y2="34" stroke="#64748B" strokeWidth="1.5" />
+          <line x1="20" y1="8" x2="20" y2="34" stroke="#64748B" strokeWidth="1.5" />
+          <line x1="26" y1="8" x2="26" y2="34" stroke="#64748B" strokeWidth="1.5" />
+          <line x1="8" y1="20" x2="32" y2="20" stroke="#64748B" strokeWidth="1.5" />
+        </svg>
+      );
+
+    case 'bush':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <circle cx="20" cy="22" r="13" fill="rgba(0,0,0,0.35)" />
+          <circle cx="15" cy="20" r="9" fill="#166534" />
+          <circle cx="25" cy="19" r="9" fill="#15803D" />
+          <circle cx="20" cy="24" r="9" fill="#22C55E" opacity="0.8" />
+        </svg>
+      );
+
+    case 'boulder':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <ellipse cx="20" cy="23" rx="13" ry="10" fill="rgba(0,0,0,0.4)" />
+          <path d="M9 24 C8 15, 14 10, 23 12 C32 14, 34 22, 31 29 C28 35, 11 32, 9 24 Z" fill="#64748B" stroke="#334155" strokeWidth="1.5" />
+          <path d="M12 21 C15 14, 25 15, 27 22" fill="none" stroke="#94A3B8" strokeWidth="1.2" strokeLinecap="round" />
+        </svg>
+      );
+
+    case 'glow_mushroom':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <ellipse cx="20" cy="30" rx="9" ry="4" fill="rgba(147,51,234,0.25)" />
+          <path d="M18 20 L18 32 M22 22 L22 32" stroke="#CBD5E1" strokeWidth="2" strokeLinecap="round" />
+          <path d="M13 18 C13 10, 27 10, 27 18 Z" fill="#9333EA" stroke="#6B21A8" strokeWidth="1" />
+          <circle cx="17" cy="14" r="1" fill="#F3E8FF" />
+          <circle cx="23" cy="15" r="1.2" fill="#F3E8FF" />
+          <circle cx="20" cy="12" r="0.8" fill="#F3E8FF" />
+        </svg>
+      );
+
+    case 'well':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <circle cx="20" cy="22" r="13" fill="rgba(0,0,0,0.4)" />
+          <circle cx="20" cy="22" r="11" fill="#475569" stroke="#1E293B" strokeWidth="1.5" />
+          <circle cx="20" cy="22" r="7" fill="#0284C7" />
+          <line x1="11" y1="13" x2="11" y2="31" stroke="#5C3A1B" strokeWidth="2" />
+          <line x1="29" y1="13" x2="29" y2="31" stroke="#5C3A1B" strokeWidth="2" />
+          <line x1="11" y1="13" x2="29" y2="13" stroke="#78350F" strokeWidth="2" />
+        </svg>
+      );
+
+    case 'spike_trap':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <rect x="7" y="7" width="26" height="26" rx="2" fill="#1E293B" stroke="#475569" strokeWidth="1.5" />
+          <polygon points="20,10 22,18 20,22 18,18" fill="#E2E8F0" stroke="#0F172A" strokeWidth="0.8" />
+          <polygon points="12,18 16,21 14,24 11,21" fill="#CBD5E1" stroke="#0F172A" strokeWidth="0.8" />
+          <polygon points="28,18 29,21 26,24 24,21" fill="#CBD5E1" stroke="#0F172A" strokeWidth="0.8" />
+          <polygon points="20,26 23,30 20,32 17,30" fill="#E2E8F0" stroke="#0F172A" strokeWidth="0.8" />
+        </svg>
+      );
+
+    case 'magic_glyph':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <circle cx="20" cy="20" r="15" fill="rgba(59,130,246,0.15)" stroke="#3B82F6" strokeWidth="1.2" strokeDasharray="4 2" />
+          <circle cx="20" cy="20" r="10" fill="none" stroke="#60A5FA" strokeWidth="1" />
+          <polygon points="20,8 28,26 12,26" fill="none" stroke="#9333EA" strokeWidth="1.2" />
+          <circle cx="20" cy="20" r="2" fill="#3B82F6" />
+        </svg>
+      );
+
+    case 'web':
+      return (
+        <svg viewBox="0 0 40 40" className={className}>
+          <line x1="5" y1="5" x2="35" y2="35" stroke="#E2E8F0" strokeWidth="0.8" opacity="0.7" />
+          <line x1="35" y1="5" x2="5" y2="35" stroke="#E2E8F0" strokeWidth="0.8" opacity="0.7" />
+          <line x1="20" y1="5" x2="20" y2="35" stroke="#E2E8F0" strokeWidth="0.8" opacity="0.7" />
+          <line x1="5" y1="20" x2="35" y2="20" stroke="#E2E8F0" strokeWidth="0.8" opacity="0.7" />
+          <path d="M 20 10 Q 25 15, 30 20 Q 25 25, 20 30 Q 15 25, 10 20 Q 15 15, 20 10 Z" fill="none" stroke="#F8FAFC" strokeWidth="1" opacity="0.8" />
         </svg>
       );
 
@@ -680,7 +876,7 @@ export const BattleObjectLayer: React.FC<BattleObjectLayerProps> = ({
   allObjects,
 }) => {
   if (!objectType) return null;
-  const torchPreset = objectType === 'torch' ? getTorchLightPreset(torchColor) : null;
+  const torchPreset = isLightSource(objectType) ? getTorchLightPreset(torchColor) : null;
 
   return (
     <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center p-0.5">

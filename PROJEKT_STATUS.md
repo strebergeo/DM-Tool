@@ -28,12 +28,12 @@ auf einem zweiten Monitor**. Entwickelt vom Nutzer (DM) zusammen mit KI-Assisten
 
 ## 4. Ordnerübersicht
 - `src/App.tsx` – Hauptzustand, Navigation, Kampagnen, Verdrahtung Battlemap/Creator.
-- `src/components/BattlemapPlay.tsx` – Spielmodus (Tokens, Nebel, Messen, Raster-Knopf, 2. Monitor, Kanten/Türen, rechte Maustaste Pan).
-- `src/components/BattlemapCreator.tsx` – Map-Creator (Böden, Wände, Türen, Fackeln, Ebenen, Entwürfe/Drafts, Cursor-Modus, rechte Maustaste Pan).
+- `src/components/BattlemapPlay.tsx` – Spielmodus (Tokens, Nebel, Messen, Raster-Knopf, 2. Monitor, Kanten/Türen).
+- `src/components/BattlemapCreator.tsx` – Map-Creator (Böden, Wände, Türen, Fackeln, Ebenen, Entwürfe, Kategorisierte Objekt-Dropdowns, Cursor-Modus).
 - `src/components/PlayerBattlemapView.tsx` – Spieleransicht (URL `?view=player-battlemap`).
-- `src/components/BattlemapTileDecor.tsx` – Texturen der Kacheln (Stein/Holz/Gras/Wasser/Lava) und Objekte (durchgehende Blutspuren, Fackeln, Säulen, Treppen).
-- `src/data/battlemapTiles.ts` – Kachelarten + `tileBorderColor()`; `src/data/mapPresets.ts` – Standard-Karten + Listen-Helfer.
-- `src/utils/` – Würfel, Sichtlinie (`lineOfSight` - blockiert durch Wände, Fenster, geschlossene Türen), Ebenen (`battlemapFloors`), Token-Werte, Zauberplätze.
+- `src/components/BattlemapTileDecor.tsx` – Texturen und über 35 detaillierte SVG-Objekte (Lichtquellen, Möbel, Dungeon, Natur, Fallen, Blut & Knochen).
+- `src/data/battlemapTiles.ts` – Kachelarten, Objekt-Kategorien (`CREATOR_OBJECT_CATEGORIES`), `tileBorderColor()`.
+- `src/utils/` – Würfel, Sichtlinie (`lineOfSight` - blockiert durch Wände, Fenster, geschlossene Türen), Ebenen, Token-Werte, Zauberplätze.
 - `launcher/` – Go-Starter der .exe. `server.ts` – KI-Server (inaktiv).
 
 ## 5. Wichtige Konzepte (bitte beachten!)
@@ -45,14 +45,21 @@ auf einem zweiten Monitor**. Entwickelt vom Nutzer (DM) zusammen mit KI-Assisten
 - Creator hat eigene Auswahl (`creatorMapId`), unabhängig von der aktiven Karte im Spielmodus (`activeBattlemapId`).
 - **Nahtlose Kacheln & Auto-Fit:** Böden haben keine Randlinien; Raster ist optional (`dm_show_grid`, Knopf „Raster an/aus“ im Spielmodus, gilt auch am 2. Monitor).
   Karten im Editor und Spielmodus starten **zentriert** und passen sich automatisch an die Bildschirmauflösung an (Auto-Fit `cellPx` von 36px bis 72px bzw. Zoom 20px–84px), sodass ohne Scrollen so viele Kacheln wie möglich sichtbar sind.
+- **Objekt-Kategorien im Map-Creator:** Über 35 Objekte übersichtlich in Popover-Kategorien unterteilt:
+  - *Lichtquellen*: Fackel (mit Farbauswahl), Lagerfeuer, Kohlebecken, Magischer Kristall, Kronleuchter.
+  - *Möbel*: Tisch, Stuhl, Bett, Bücherregal, Schrank, Waffenständer, Schreibtisch, Thron.
+  - *Dungeon & Gruft*: Schatzkiste, Fass, Säule, Altar, Sarkophag, Käfig, Treppen.
+  - *Natur & Gelände*: Baum, Busch, Felsbrocken, Leuchtpilze, Steinbrunnen.
+  - *Fallen & Gefahren*: Bärenfalle, Stachelfalle, Magische Glyphe, Spinnweben.
+  - *Blut & Knochen*: Skelett, Grab, Grabstein, Blutspritzer, Blutspur, Blutlache.
 - **Steuerung & Maus:** 
-  - **Rechte Maustaste gedrückt halten + ziehen** verschiebt (pand) die Map im Creator und Spielmodus.
-  - **Doppel-Rechtsklick** verlässt aktive Werkzeug-/Objekt- oder Wandmodi zurück zum reinen Mauszeiger (`cursor`).
-  - **Einzelner Rechtsklick** löscht gezielt Objekte (Fackeln, Blut, Treppen usw.) oder radiert Wände/Kanten, ohne Kacheln transparent zu machen.
-- **Sichtlinie & Kollision:** Spieler-Tokens können nicht durch Mauern, Fenster oder geschlossene Türen gezogen werden (nur durch geöffnete Türen).
+  - Im **Map-Creator**: Rechte Maustaste gedrückt halten + ziehen verschiebt die Map. Im Wand/Kanten-Modus (`edge`/`room`) zieht die rechte Maustaste stattdessen Wände zum Löschen auf.
+  - Auf der **Battlemap (Spielmodus)**: Rechte Maustaste öffnet das Kontextmenü (kein Pan per rechter Maustaste).
+  - **Doppel-Rechtsklick**: Verlässt aktive Werkzeuge zurück zum Mauszeiger (`cursor`).
+  - **Einzelner Rechtsklick**: Löscht gezielt Objekte oder radiert Wände/Kanten.
+- **Sichtlinie & Kollision:** Spieler-Tokens können nicht durch Mauern, Fenster oder geschlossene Türen gezogen werden.
 - **Sync 2. Monitor:** `BroadcastChannel('meisterschirm_battlemap_sync')` + `localStorage`-Key `dm_battlemap` (spielersichere Karte, Monsterwerte entfernt).
 - `localStorage`-Keys: `dm_campaigns_list_v1`, `dm_active_campaign_id`, `dm_active_section`, `dm_battlemap`, `dm_show_grid`.
-- **Beenden-Knopf** in der Kopfzeile existiert nur in der .exe (Protokoll http + Host 127.0.0.1).
 
 ## 6. Entscheidungen (mit Begründung)
 | Datum | Entscheidung | Grund |
@@ -60,33 +67,26 @@ auf einem zweiten Monitor**. Entwickelt vom Nutzer (DM) zusammen mit KI-Assisten
 | 2026-12-06 | .exe über Go-Launcher + eingebettete Einzeldatei statt Electron | winzig (~6 MB), keine Installation, Edge ist auf Windows immer vorhanden |
 | 2026-12-06 | KI-Assistent vorerst aus dem Grundgerüst genommen | kein API-Schlüssel in Weitergabe-Version; evtl. später als Modul (siehe Backlog) |
 | 2026-12-06 | Karteneditor, Battlemap, Map-Creator bleiben vollständig erhalten | Kernfunktionen des Nutzers |
-| 2026-12-06 | Feste Ports für den lokalen Server | stabiler `localStorage`-Ursprung, Daten bleiben bei Updates erhalten |
-| 2026-12-06 | Raster standardmäßig aus | Nutzerwunsch: Kacheln sollen fließend ineinander übergehen |
 | 2026-12-07 | Auto-Fit Kachelgröße + zentrierter Start | Map-Editor und Spielmodus starten zentriert und passen sich ohne Scrollen an die Bildschirmauflösung an |
-| 2026-12-07 | Rechte Maustaste zum Verschieben (Pan) | Vertraute Steuerung für DM-Karten; Einzel-Rechtsklick für Objektlöschung, Doppel-Rechtsklick für Werkzeug-Ausstieg |
+| 2026-12-08 | Kategorisierte Objekt-Dropdowns im Map-Creator | Über 35 Objekte übersichtlich in Kategorien (Licht, Möbel, Dungeon, Natur, Fallen, Blut) eingeteilt für einfache Einrichtung von Häusern & Dungeons |
 
 ## 7. Changelog (neueste zuerst)
-- **2026-12-07** Verschieben (Pan) per gedrückter rechter Maustaste im Map-Editor und Spielmodus implementiert.
-- **2026-12-07** Auto-Fit & Zentrierung: Map-Editor und Spielmodus starten automatisch zentriert und skalieren Kacheln (36–72px, Zoom bis 84px) passend zur Auflösung ohne störendes Scrollen.
-- **2026-12-07** Nach Verlassen von Werkzeugen per Doppel-Rechtsklick oder Escape wird der reine Mauszeiger (`cursor`) statt Steinboden aktiviert.
-- **2026-12-07** Durchgehende, kantenübergreifende Blutspuren (ohne Raster-Lücken) und verbesserte Blut-Texturen.
-- **2026-12-07** Token-Kollisionsprüfung: Spieler-Tokens können nicht durch Wände, Fenster oder geschlossene Türen gezogen werden.
-- **2026-12-07** Rechte-Maustaste-Löschung für alle Objekte (Fackel, Treppe, Blut etc.) und Wände, ohne dass Fliesen transparent werden; Doppel-Rechtsklick zum Verlassen von Werkzeugen.
-- **2026-12-06** Nahtlose Kacheln: Randlinien bei Böden entfernt, Stein-/Holztextur neu (durchgehende Fugen), Raster-Knopf + Sync zum 2. Monitor.
-- **2026-12-06** „Beenden“-Knopf (.exe) beendet den Hintergrundprozess sofort; Spieleransicht-Fenster schließt sich mit.
+- **2026-12-08** Rechtsklick-Objektlöschung im Map-Creator korrigiert (Ereignisweiterleitung an Container behoben, sodass platzierte Möbel, Lichtquellen und Dungeon-Objekte nun präzise per Rechtsklick gelöscht werden).
+- **2026-12-08** Über 35 neue & erweiterte Objekte mit logischen Kategorien (*Lichtquellen*, *Möbel*, *Dungeon & Gruft*, *Natur & Gelände*, *Fallen & Gefahren*, *Blut & Knochen*) und Dropdown-Popovern im Map-Creator ergänzt.
+- **2026-12-07** Verschieben (Pan) per gedrückter rechter Maustaste im Map-Creator (außer im Wandmodus) und exklusives Kontextmenü auf der Battlemap.
+- **2026-12-07** Auto-Fit & Zentrierung: Map-Editor und Spielmodus starten automatisch zentriert und skalieren Kacheln (36–72px, Zoom bis 84px) passend zur Auflösung.
+- **2026-12-07** Durchgehende, kantenübergreifende Blutspuren und Token-Kollisionsprüfung (Wände, Fenster, geschlossene Türen).
 
 ## 8. Backlog / Ideen (noch NICHT umgesetzt)
-- KI-Assistent später wieder einbauen, **ohne eigenen API-Schlüssel des Nutzers in der Weitergabe**: (a) lokales Browser-Modell (WebLLM, ~1–2 GB, offline),
-  (b) optional eigener Gemini-Schlüssel pro Nutzer in den Einstellungen. Als ein-/ausschaltbares Modul planen.
-- Verfeinern (Reihenfolge offen, Nutzer entscheidet): Initiative-Tracker, Monster-Bestiarium, NSC-Generator, Gruppe/Spieler, Zauberbuch/Regeln.
-- Sicherheitsabfrage beim Löschen der letzten eigenen Karte im Creator (aktuell ohne Rückfrage).
-- Mac-/Linux-Build des Launchers (Code ist plattformneutral, nicht gebaut).
-- Code-Signatur der .exe (Windows-SmartScreen-Warnung bei unsignierten Dateien).
+- KI-Assistent später wieder einbauen, **ohne eigenen API-Schlüssel des Nutzers in der Weitergabe**.
+- Verfeinern: Initiative-Tracker, Monster-Bestiarium, NSC-Generator, Gruppe/Spieler, Zauberbuch/Regeln.
+- Sicherheitsabfrage beim Löschen der letzten eigenen Karte im Creator.
+- Mac-/Linux-Build des Launchers.
 
 ## 9. Bekannte Einschränkungen
 - Ohne Internet: Schriftart (Google Fonts) fällt auf Ersatzschrift zurück.
 - Daten liegen nur im Browser-Speicher des jeweiligen Rechners → regelmäßig exportieren.
-- Windows zeigt bei der unsignierten .exe eine SmartScreen-Warnung („Trotzdem ausführen“).
+- Windows zeigt bei der unsignierten .exe eine SmartScreen-Warnung.
 
 ## 10. Regeln für KI-Assistenten
 1. Vor Änderungen diese Datei lesen; danach Changelog + ggf. Entscheidungen/Backlog aktualisieren (Datum, kurze Begründung, Deutsch).

@@ -131,29 +131,107 @@ export function getTorchLightPreset(color?: TorchLightColor): TorchLightPreset {
   return TORCH_LIGHT_PRESETS.find((p) => p.key === color) ?? TORCH_LIGHT_PRESETS[0];
 }
 
-export const CREATOR_OBJECT_TOOLS: {
-  key: BattleObjectType;
+export const LIGHT_OBJECTS = new Set<BattleObjectType>([
+  'torch',
+  'campfire',
+  'brazier',
+  'magic_crystal',
+  'chandelier',
+  'glow_mushroom',
+]);
+
+export function isLightSource(obj?: BattleObjectType): boolean {
+  return obj ? LIGHT_OBJECTS.has(obj) : false;
+}
+
+export interface ObjectCategoryDef {
+  category: string;
   label: string;
-}[] = [
-  { key: 'torch', label: 'Fackel' },
-  { key: 'chest', label: 'Kiste' },
-  { key: 'barrel', label: 'Fass' },
-  { key: 'table', label: 'Tisch' },
-  { key: 'chair', label: 'Stuhl' },
-  { key: 'bed', label: 'Bett' },
-  { key: 'pillar', label: 'Säule' },
-  { key: 'altar', label: 'Altar' },
-  { key: 'tree', label: 'Baum' },
-  { key: 'trap', label: 'Falle' },
-  { key: 'stairs_up', label: 'Treppe ↑' },
-  { key: 'stairs_down', label: 'Treppe ↓' },
-  { key: 'skeleton', label: 'Skelett' },
-  { key: 'grave', label: 'Grab' },
-  { key: 'gravestone', label: 'Grabstein' },
-  { key: 'blood_splatter', label: 'Blutfleck' },
-  { key: 'blood_trail', label: 'Blutspur' },
-  { key: 'blood_pool', label: 'Blutlache' },
+  items: { key: BattleObjectType; label: string }[];
+}
+
+export const CREATOR_OBJECT_CATEGORIES: ObjectCategoryDef[] = [
+  {
+    category: 'light',
+    label: 'Lichtquellen',
+    items: [
+      { key: 'torch', label: 'Fackel' },
+      { key: 'campfire', label: 'Lagerfeuer' },
+      { key: 'brazier', label: 'Kohlebecken' },
+      { key: 'magic_crystal', label: 'Magischer Kristall' },
+      { key: 'chandelier', label: 'Kronleuchter' },
+      { key: 'glow_mushroom', label: 'Leuchtpilze' },
+    ],
+  },
+  {
+    category: 'furniture',
+    label: 'Möbel',
+    items: [
+      { key: 'table', label: 'Tisch' },
+      { key: 'chair', label: 'Stuhl' },
+      { key: 'bed', label: 'Bett' },
+      { key: 'bookshelf', label: 'Bücherregal' },
+      { key: 'wardrobe', label: 'Schrank' },
+      { key: 'weapon_rack', label: 'Waffenständer' },
+      { key: 'desk', label: 'Schreibtisch' },
+      { key: 'throne', label: 'Thron' },
+    ],
+  },
+  {
+    category: 'dungeon',
+    label: 'Dungeon & Gruft',
+    items: [
+      { key: 'chest', label: 'Schatzkiste' },
+      { key: 'barrel', label: 'Fass' },
+      { key: 'pillar', label: 'Säule' },
+      { key: 'altar', label: 'Altar' },
+      { key: 'coffin', label: 'Sarkophag' },
+      { key: 'cage', label: 'Eiserner Käfig' },
+    ],
+  },
+  {
+    category: 'stairs',
+    label: 'Treppen',
+    items: [
+      { key: 'stairs_up', label: 'Treppe ↑' },
+      { key: 'stairs_down', label: 'Treppe ↓' },
+    ],
+  },
+  {
+    category: 'nature',
+    label: 'Natur & Gelände',
+    items: [
+      { key: 'tree', label: 'Baum' },
+      { key: 'bush', label: 'Busch' },
+      { key: 'boulder', label: 'Felsbrocken' },
+      { key: 'well', label: 'Steinbrunnen' },
+    ],
+  },
+  {
+    category: 'hazards',
+    label: 'Fallen & Gefahren',
+    items: [
+      { key: 'trap', label: 'Bärenfalle' },
+      { key: 'spike_trap', label: 'Stachelfalle' },
+      { key: 'magic_glyph', label: 'Magische Glyphe' },
+      { key: 'web', label: 'Spinnweben' },
+    ],
+  },
+  {
+    category: 'blood',
+    label: 'Blut & Knochen',
+    items: [
+      { key: 'skeleton', label: 'Skelett' },
+      { key: 'grave', label: 'Grab' },
+      { key: 'gravestone', label: 'Grabstein' },
+      { key: 'blood_splatter', label: 'Blutfleck' },
+      { key: 'blood_trail', label: 'Blutspur' },
+      { key: 'blood_pool', label: 'Blutlache' },
+    ],
+  },
 ];
+
+export const CREATOR_OBJECT_TOOLS = CREATOR_OBJECT_CATEGORIES.flatMap((c) => c.items);
 
 export const CREATOR_STRUCTURE_TILES: { key: BattleTile; label: string }[] = [
   { key: 'wall', label: 'Mauer' },

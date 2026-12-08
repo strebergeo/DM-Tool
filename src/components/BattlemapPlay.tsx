@@ -32,7 +32,7 @@ import {
   Monster,
   PlayerCharacter,
 } from '../types/dnd';
-import { BATTLE_TILE_META, TORCH_LIGHT_PRESETS, tileBorderColor } from '../data/battlemapTiles';
+import { BATTLE_TILE_META, TORCH_LIGHT_PRESETS, isLightSource, tileBorderColor } from '../data/battlemapTiles';
 import { useLocalStorage } from '../hooks/useLocalStorage';
 import { isStandardBattleMap } from '../data/mapPresets';
 import { createId, rollD20 } from '../utils/dice';
@@ -1947,12 +1947,12 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
 
               {(() => {
                 const cKey = `${contextMenu.x},${contextMenu.y}`;
-                if (battlemap.objects?.[cKey] !== 'torch') return null;
+                if (!isLightSource(battlemap.objects?.[cKey])) return null;
                 const activeColor = battlemap.torchColors?.[cKey] ?? 'amber';
                 return (
                   <div className="rounded-lg border border-slate-800 bg-[#0D1015] p-2">
                     <div className="mb-1.5 text-[11px] font-semibold text-slate-300">
-                      Fackel-Lichtfarbe ändern
+                      Lichtfarbe ändern
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {TORCH_LIGHT_PRESETS.map((preset) => (

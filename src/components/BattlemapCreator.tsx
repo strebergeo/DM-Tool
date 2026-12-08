@@ -20,6 +20,7 @@ import {
   Save,
   Square,
   Trash2,
+  ChevronDown,
 } from 'lucide-react';
 import {
   BattleEdgeType,
@@ -33,10 +34,12 @@ import {
   CREATOR_EDGE_TOOLS,
   CREATOR_FLOOR_COLOR_PRESETS,
   CREATOR_GROUND_TILES,
+  CREATOR_OBJECT_CATEGORIES,
   CREATOR_OBJECT_TOOLS,
   CREATOR_WALL_VARIANTS,
   TORCH_LIGHT_PRESETS,
   getTorchLightPreset,
+  isLightSource,
   tileBorderColor,
 } from '../data/battlemapTiles';
 import {
@@ -157,6 +160,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
   const [stairsPopupOpen, setStairsPopupOpen] = useState(false);
   const [bloodPopupOpen, setBloodPopupOpen] = useState(false);
   const [wallPopupOpen, setWallPopupOpen] = useState(false);
+  const [activeObjCategory, setActiveObjCategory] = useState<string | null>(null);
 
   const torchColorLight = useMemo(() => computeTorchColorLightMap(battlemap), [battlemap]);
   const sortedFloors = useMemo(() => getSortedFloors(battlemap), [battlemap]);
@@ -344,7 +348,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
       const existingColor = currentTorchColors[cellKey] ?? 'amber';
       if (
         currentObjects[cellKey] === selectedObject &&
-        (selectedObject !== 'torch' || existingColor === selectedTorchColor)
+        (!isLightSource(selectedObject) || existingColor === selectedTorchColor)
       ) {
         return;
       }
@@ -354,7 +358,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
         return;
       }
       const nextTorchColors = { ...currentTorchColors };
-      if (selectedObject === 'torch' && selectedTorchColor !== 'amber') {
+      if (isLightSource(selectedObject) && selectedTorchColor !== 'amber') {
         nextTorchColors[cellKey] = selectedTorchColor;
       } else {
         delete nextTorchColors[cellKey];
@@ -1327,248 +1331,112 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
                 Objekte:
               </span>
-              <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0D1015] p-1">
-                {/* Custom Torch Button with Floating Popover */}
-                <div className="relative inline-flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (selectedObject === 'torch' && brushMode === 'object') {
-                        setTorchColorPopupOpen((prev) => !prev);
-                      } else {
-                        setSelectedObject('torch');
-                        setBrushMode('object');
-                      }
-                    }}
-                    title="Fackel auf einem Feld platzieren (Erneuter Klick öffnet Farbwahl-Popup)"
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                      brushMode === 'object' && selectedObject === 'torch'
-                        ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`}
-                  >
-                    <BattleObjectIcon
-                      type="torch"
-                      torchColor={selectedTorchColor}
-                      className="h-3.5 w-3.5 shrink-0"
-                    />
-                    <span>Fackel</span>
-                    <span
-                      className="h-2.5 w-2.5 rounded-full border border-white/30"
-                      style={{ backgroundColor: getTorchLightPreset(selectedTorchColor).hex }}
-                    />
-                  </button>
-
-                  {torchColorPopupOpen && (
-                    <div
-                      className="absolute left-0 top-full z-50 mt-1.5 w-52 rounded-xl border border-slate-700 bg-[#161B22] p-2.5 shadow-2xl"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="mb-2 px-2 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                        Fackel-Lichtfarbe wählen
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        {TORCH_LIGHT_PRESETS.map((preset) => {
-                          const colorActive = selectedTorchColor === preset.key;
-                          return (
-                            <button
-                              key={preset.key}
-                              type="button"
-                              onClick={() => {
-                                setSelectedTorchColor(preset.key);
-                                setSelectedObject('torch');
-                                setBrushMode('object');
-                                setTorchColorPopupOpen(false);
-                              }}
-                              className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                                colorActive
-                                  ? 'bg-[#D4A14B]/20 text-[#F5D08A] ring-1 ring-[#D4A14B]/40'
-                                  : 'text-slate-200 hover:bg-slate-800'
-                              }`}
-                            >
-                              <span
-                                className="h-3 w-3 rounded-full shrink-0"
-                                style={{ backgroundColor: preset.hex }}
-                              />
-                              <span className="truncate">{preset.label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Treppe Button with Popover */}
-                <div className="relative inline-flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      if (brushMode === 'object' && (selectedObject === 'stairs_up' || selectedObject === 'stairs_down')) {
-                        setStairsPopupOpen((prev) => !prev);
-                      } else {
-                        setSelectedObject('stairs_up');
-                        setSelectedStairType('stairs_up');
-                        setBrushMode('object');
-                        setStairsPopupOpen(true);
-                      }
-                    }}
-                    title="Treppe platzieren (Erneuter Klick öffnet Richtungswahl)"
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                      brushMode === 'object' && (selectedObject === 'stairs_up' || selectedObject === 'stairs_down')
-                        ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`}
-                  >
-                    <BattleObjectIcon type={selectedStairType} className="h-3.5 w-3.5 shrink-0" />
-                    <span>{selectedStairType === 'stairs_up' ? 'Treppe Hoch ↑' : 'Treppe Runter ↓'}</span>
-                  </button>
-
-                  {stairsPopupOpen && (
-                    <div
-                      className="absolute left-0 top-full z-50 mt-1.5 w-44 rounded-xl border border-slate-700 bg-[#161B22] p-2 shadow-2xl"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="mb-1.5 px-2 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                        Treppen-Richtung
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStairType('stairs_up');
-                            setSelectedObject('stairs_up');
-                            setBrushMode('object');
-                            setStairsPopupOpen(false);
-                          }}
-                          className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                            selectedObject === 'stairs_up'
-                              ? 'bg-[#D4A14B]/20 text-[#F5D08A] ring-1 ring-[#D4A14B]/40'
-                              : 'text-slate-200 hover:bg-slate-800'
-                          }`}
-                        >
-                          <BattleObjectIcon type="stairs_up" className="h-3.5 w-3.5 shrink-0" />
-                          <span>Treppe Hoch ↑</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setSelectedStairType('stairs_down');
-                            setSelectedObject('stairs_down');
-                            setBrushMode('object');
-                            setStairsPopupOpen(false);
-                          }}
-                          className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                            selectedObject === 'stairs_down'
-                              ? 'bg-[#D4A14B]/20 text-[#F5D08A] ring-1 ring-[#D4A14B]/40'
-                              : 'text-slate-200 hover:bg-slate-800'
-                          }`}
-                        >
-                          <BattleObjectIcon type="stairs_down" className="h-3.5 w-3.5 shrink-0" />
-                          <span>Treppe Runter ↓</span>
-                        </button>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Blut Button with Popover */}
-                <div className="relative inline-flex items-center">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      const isBloodSelected = ['blood_splatter', 'blood_trail', 'blood_pool'].includes(selectedObject);
-                      if (brushMode === 'object' && isBloodSelected) {
-                        setBloodPopupOpen((prev) => !prev);
-                      } else {
-                        setSelectedObject('blood_splatter');
-                        setBrushMode('object');
-                        setBloodPopupOpen(true);
-                      }
-                    }}
-                    title="Blutobjekte platzieren (Erneuter Klick öffnet Auswahl)"
-                    className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                      brushMode === 'object' && ['blood_splatter', 'blood_trail', 'blood_pool'].includes(selectedObject)
-                        ? 'bg-red-800 font-semibold text-white ring-1 ring-red-400'
-                        : 'border border-red-900/40 bg-[#160B0E] text-red-300 hover:border-red-700 hover:text-white'
-                    }`}
-                  >
-                    <BattleObjectIcon type={selectedObject === 'blood_trail' ? 'blood_trail' : selectedObject === 'blood_pool' ? 'blood_pool' : 'blood_splatter'} className="h-3.5 w-3.5 shrink-0" />
-                    <span>
-                      {selectedObject === 'blood_trail' ? 'Blutspur' : selectedObject === 'blood_pool' ? 'Blutlache' : 'Blut'}
-                    </span>
-                  </button>
-
-                  {bloodPopupOpen && (
-                    <div
-                      className="absolute left-0 top-full z-50 mt-1.5 w-48 rounded-xl border border-slate-700 bg-[#161B22] p-2 shadow-2xl"
-                      onClick={(e) => e.stopPropagation()}
-                    >
-                      <div className="mb-1.5 px-2 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
-                        Blut-Objekt wählen
-                      </div>
-                      <div className="flex flex-col gap-1">
-                        {[
-                          { key: 'blood_splatter', label: 'Blutfleck' },
-                          { key: 'blood_trail', label: 'Blutspur (ziehen)' },
-                          { key: 'blood_pool', label: 'Blutlache' },
-                        ].map(({ key, label }) => {
-                          const isSel = selectedObject === key;
-                          return (
-                            <button
-                              key={key}
-                              type="button"
-                              onClick={() => {
-                                setSelectedObject(key as BattleObjectType);
-                                setBrushMode('object');
-                                setBloodPopupOpen(false);
-                              }}
-                              className={`flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
-                                isSel
-                                  ? 'bg-red-900/40 text-red-200 ring-1 ring-red-500/50'
-                                  : 'text-slate-200 hover:bg-slate-800'
-                              }`}
-                            >
-                              <BattleObjectIcon type={key as BattleObjectType} className="h-3.5 w-3.5 shrink-0" />
-                              <span className="truncate">{label}</span>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Rest of Object Tools */}
-                {CREATOR_OBJECT_TOOLS.filter(
-                  (t) =>
-                    t.key !== 'torch' &&
-                    t.key !== 'stairs_up' &&
-                    t.key !== 'stairs_down' &&
-                    t.key !== 'blood_splatter' &&
-                    t.key !== 'blood_trail' &&
-                    t.key !== 'blood_pool'
-                ).map(({ key, label }) => {
-                  const active = brushMode === 'object' && selectedObject === key;
+              <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0D1015] p-1">
+                {CREATOR_OBJECT_CATEGORIES.map((cat) => {
+                  const isCatActive = cat.items.some((i) => i.key === selectedObject);
+                  const isPopoverOpen = activeObjCategory === cat.category;
+                  const activeItem = cat.items.find((i) => i.key === selectedObject) || cat.items[0];
 
                   return (
-                    <button
-                      key={key}
-                      type="button"
-                      onClick={() => {
-                        setSelectedObject(key);
-                        setBrushMode('object');
-                      }}
-                      title={`${label} auf einem Feld platzieren`}
-                      className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
-                        active
-                          ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
-                          : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                      }`}
-                    >
-                      <BattleObjectIcon type={key} className="h-3.5 w-3.5 shrink-0" />
-                      <span>{label}</span>
-                    </button>
+                    <div key={cat.category} className="relative inline-flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveObjCategory((prev) => (prev === cat.category ? null : cat.category));
+                        }}
+                        title={`${cat.label} Kategorie öffnen`}
+                        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                          isCatActive && brushMode === 'object'
+                            ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
+                            : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                        }`}
+                      >
+                        <BattleObjectIcon
+                          type={isCatActive ? selectedObject : activeItem.key}
+                          torchColor={selectedTorchColor}
+                          className="h-3.5 w-3.5 shrink-0"
+                        />
+                        <span>{cat.label}</span>
+                        <ChevronDown className="h-3 w-3 opacity-60" />
+                      </button>
+
+                      {isPopoverOpen && (
+                        <div
+                          className="absolute left-0 top-full z-50 mt-1.5 w-52 rounded-xl border border-slate-700 bg-[#161B22] p-2 shadow-2xl"
+                          onClick={(e) => e.stopPropagation()}
+                        >
+                          <div className="mb-1.5 px-2 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                            {cat.label} wählen
+                          </div>
+                          <div className="flex flex-col gap-1">
+                            {cat.items.map((item) => {
+                              const isSelected = selectedObject === item.key && brushMode === 'object';
+                              return (
+                                <button
+                                  key={item.key}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedObject(item.key);
+                                    setBrushMode('object');
+                                    if (item.key === 'stairs_up') setSelectedStairType('stairs_up');
+                                    if (item.key === 'stairs_down') setSelectedStairType('stairs_down');
+                                    setActiveObjCategory(null);
+                                  }}
+                                  className={`flex items-center justify-between rounded-lg px-2.5 py-1.5 text-xs font-medium transition-colors ${
+                                    isSelected
+                                      ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
+                                      : 'text-slate-200 hover:bg-slate-800'
+                                  }`}
+                                >
+                                  <div className="flex items-center gap-2 truncate">
+                                    <BattleObjectIcon
+                                      type={item.key}
+                                      torchColor={item.key === 'torch' ? selectedTorchColor : undefined}
+                                      className="h-3.5 w-3.5 shrink-0"
+                                    />
+                                    <span className="truncate">{item.label}</span>
+                                  </div>
+                                  {item.key === 'torch' && (
+                                    <span
+                                      className="h-2.5 w-2.5 rounded-full border border-white/30 shrink-0"
+                                      style={{ backgroundColor: getTorchLightPreset(selectedTorchColor).hex }}
+                                    />
+                                  )}
+                                </button>
+                              );
+                            })}
+
+                            {/* Extra sub-options for Light (Torch Color Picker) */}
+                            {cat.category === 'light' && isLightSource(selectedObject) && (
+                              <div className="mt-2 border-t border-slate-800 pt-2">
+                                <div className="mb-1 px-1 text-[10px] font-semibold tracking-wider text-slate-400 uppercase">
+                                  Lichtfarbe
+                                </div>
+                                <div className="grid grid-cols-5 gap-1">
+                                  {TORCH_LIGHT_PRESETS.map((preset) => (
+                                    <button
+                                      key={preset.key}
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedTorchColor(preset.key);
+                                        setBrushMode('object');
+                                      }}
+                                      title={preset.label}
+                                      className={`h-6 rounded-md border flex items-center justify-center transition-all ${
+                                        selectedTorchColor === preset.key
+                                          ? 'border-white ring-2 ring-[#D4A14B]'
+                                          : 'border-slate-700 hover:scale-105'
+                                      }`}
+                                      style={{ backgroundColor: preset.hex }}
+                                    />
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      )}
+                    </div>
                   );
                 })}
               </div>
@@ -1768,7 +1636,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               if (e.button === 1 || (e.button === 2 && brushMode !== 'edge' && brushMode !== 'room') || isSpacePressed || brushMode === 'pan') {
                 if (e.button === 2 && brushMode !== 'edge' && brushMode !== 'room') {
                   e.preventDefault();
-                  rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, cellX: 0, cellY: 0, hasDragged: false };
+                  rightClickDragStartRef.current = { x: e.clientX, y: e.clientY, cellX: -1, cellY: -1, hasDragged: false };
                 }
                 handlePanStart(e.clientX, e.clientY);
               }
@@ -1777,7 +1645,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               if (isPanning) {
                 if (rightClickDragStartRef.current) {
                   const dist = Math.hypot(e.clientX - rightClickDragStartRef.current.x, e.clientY - rightClickDragStartRef.current.y);
-                  if (dist > 3) {
+                  if (dist > 8) {
                     rightClickDragStartRef.current.hasDragged = true;
                   }
                 }
@@ -1912,6 +1780,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                       }
                       if (e.button === 2) {
                         e.preventDefault();
+                        e.stopPropagation();
                         if (brushMode === 'edge' || brushMode === 'room') {
                           const coords = getGridCoords(e.clientX, e.clientY);
                           if (!coords) return;

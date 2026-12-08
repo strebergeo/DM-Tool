@@ -1,5 +1,5 @@
 import { BattleMapState, BattleToken } from '../types/dnd';
-import { getTorchLightPreset } from '../data/battlemapTiles';
+import { getTorchLightPreset, isLightSource } from '../data/battlemapTiles';
 import { metersToSquares, parseMaxMeters } from './tokenStats';
 
 export interface LosOptions {
@@ -261,7 +261,7 @@ export function computeTorchColorLightMap(
 
   const torches: { x: number; y: number; r: number; g: number; b: number }[] = [];
   for (const [key, obj] of Object.entries(map.objects)) {
-    if (obj !== 'torch') continue;
+    if (!isLightSource(obj)) continue;
     const [xStr, yStr] = key.split(',');
     const tx = Number(xStr);
     const ty = Number(yStr);
