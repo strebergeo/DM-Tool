@@ -30,6 +30,17 @@ interface UseMapCameraOptions {
   resetKey: string;
   /** Platz in px, der unter der Bühne frei bleiben soll. */
   reserveBottom?: number;
+  /**
+   * Große Karten (z. B. 120×120): Würde „Einpassen“ die Kacheln kleiner als `minCellPx` machen,
+   * startet die Ansicht stattdessen oben links mit `startCellPx` großen Kacheln.
+   * Der „Einpassen“-Knopf zeigt weiterhin die ganze Karte.
+   */
+  comfortableStart?: { minCellPx: number; startCellPx: number };
+  /**
+   * Obere und linke Kartenkante bleiben fest an der Bühnenkante (Orientierung beim Bauen):
+   * Die Karte lässt sich nur so weit verschieben, wie sie reicht – nie ins Leere über/links von Feld 0,0.
+   */
+  pinTopLeft?: boolean;
 }
 
 export interface MapCamera {
@@ -55,7 +66,14 @@ export interface MapCamera {
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export function useMapCamera({ cols, rows, resetKey, reserveBottom = 16 }: UseMapCameraOptions): MapCamera {
+export function useMapCamera({
+  cols,
+  rows,
+  resetKey,
+  reserveBottom = 16,
+  comfortableStart,
+  pinTopLeft = false,
+}: UseMapCameraOptions): MapCamera {
   const outerRef = useRef<HTMLDivElement | null>(null);
   const [camera, setCamera] = useState<Camera>({ cellPx: 40, ox: 0, oy: 0 });
   const [viewport, setViewport] = useState<{ w: number; h: number } | null>(null);
@@ -73,10 +91,22 @@ export function useMapCamera({ cols, rows, resetKey, reserveBottom = 16 }: UseMa
   const lastViewportRef = useRef<{ w: number; h: number } | null>(null);
   const panCleanupRef = useRef<(() => void) | null>(null);
 
+  const pinRef = useRef(pinTopLeft);
+  pinRef.current = pinTopLeft;
+
   const clampOffset = useCallback(
     (ox: number, oy: number, cellPx: number, vw: number, vh: number) => {
       const mapW = gridRef.current.cols * cellPx;
       const mapH = gridRef.current.rows * cellPx;
+      if (pinRef.current) {
+        // Kante 0,0 bleibt oben links; verschiebbar nur bis zum rechten/unteren Kartenrand
+        const minX = Math.min(FIT_PADDING, vw - FIT_PADDING - mapW);
+        const minY = Math.min(FIT_PADDING, vh - FIT_PADDING - mapH);
+        return {
+          ox: Math.round(clamp(ox, minX, FIT_PADDING)),
+          oy: Math.round(clamp(oy, minY, FIT_PADDING)),
+        };
+      }
       const keepX = Math.min(KEEP_VISIBLE_PX, mapW, vw);
       const keepY = Math.min(KEEP_VISIBLE_PX, mapH, vh);
       return {
@@ -92,12 +122,29 @@ export function useMapCamera({ cols, rows, resetKey, reserveBottom = 16 }: UseMa
     const fitX = (vw - FIT_PADDING * 2) / Math.max(1, c);
     const fitY = (vh - FIT_PADDING * 2) / Math.max(1, r);
     const cellPx = clamp(Math.floor(Math.min(fitX, fitY)), MIN_CELL_PX, MAX_CELL_PX);
+    if (pinRef.current) return { cellPx, ox: FIT_PADDING, oy: FIT_PADDING };
     return {
       cellPx,
       ox: Math.round((vw - c * cellPx) / 2),
       oy: Math.round((vh - r * cellPx) / 2),
     };
   }, []);
+
+  const comfortableRef = useRef(comfortableStart);
+  comfortableRef.current = comfortableStart;
+
+  // Startansicht beim Laden: ganze Karte – oder bei sehr großen Karten bequeme Kachelgröße oben links
+  const computeStart = useCallback(
+    (vw: number, vh: number): Camera => {
+      const whole = computeFit(vw, vh);
+      const comfy = comfortableRef.current;
+      if (comfy && whole.cellPx < comfy.minCellPx) {
+        return { cellPx: comfy.startCellPx, ox: FIT_PADDING, oy: FIT_PADDING };
+      }
+      return whole;
+    },
+    [computeFit]
+  );
 
   // Höhe der Bühne: freier Platz bis zum unteren Fensterrand (mindestens ~55 % der Fensterhöhe)
   useEffect(() => {
@@ -156,12 +203,12 @@ export function useMapCamera({ cols, rows, resetKey, reserveBottom = 16 }: UseMa
 
     if (keyChanged) {
       adjustedRef.current = false;
-      setCamera(computeFit(viewport.w, viewport.h));
+      setCamera(computeStart(viewport.w, viewport.h));
       return;
     }
     if (sizeChanged) {
       if (!adjustedRef.current) {
-        setCamera(computeFit(viewport.w, viewport.h));
+        setCamera(computeStart(viewport.w, viewport.h));
       } else {
         setCamera((prev) => ({
           ...prev,
@@ -169,7 +216,7 @@ export function useMapCamera({ cols, rows, resetKey, reserveBottom = 16 }: UseMa
         }));
       }
     }
-  }, [viewport, resetKey, cols, rows, computeFit, clampOffset]);
+  }, [viewport, resetKey, cols, rows, computeStart, clampOffset]);
 
   const fit = useCallback(() => {
     const v = viewportRef.current;

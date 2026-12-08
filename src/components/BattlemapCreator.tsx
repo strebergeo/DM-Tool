@@ -48,6 +48,7 @@ import {
   MAX_CUSTOM_BATTLEMAP_SIZE,
   MAX_STANDARD_BATTLEMAP_SIZE,
   resizeBattleMap,
+  cropBattleMapToContent,
 } from '../data/mapPresets';
 import { createId } from '../utils/dice';
 import {
@@ -157,10 +158,15 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
     cols: battlemap.cols,
     rows: battlemap.rows,
     resetKey: battlemap.id,
+    // Sehr große Karten (z. B. neue 120×120-Karte) starten oben links mit bequemer Kachelgröße
+    comfortableStart: { minCellPx: 20, startCellPx: 40 },
+    // Obere/linke Kante der Karte bleibt fest an der Bühnenkante (bessere Orientierung)
+    pinTopLeft: true,
   });
   const cellPx = camera.cellPx;
   const isPanning = camera.isPanning;
   const [savedNotice, setSavedNotice] = useState(false);
+  const [savedSizeLabel, setSavedSizeLabel] = useState('');
   const [copyModalOpen, setCopyModalOpen] = useState(false);
   const [copyNameInput, setCopyNameInput] = useState('');
   const [torchColorPopupOpen, setTorchColorPopupOpen] = useState(false);
@@ -728,13 +734,20 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
     const activeFloorTokens =
       mergedFloors?.find((f) => f.id === syncedDraft.activeFloorId)?.tokens ?? liveTokens;
 
-    onUpdateBattlemap({
+    // Beim Speichern auf den bearbeiteten Bereich zuschneiden (neue Karten starten mit der Maximalfläche)
+    const toSave = cropBattleMapToContent({
       ...syncedDraft,
       floors: mergedFloors,
       tokens: activeFloorTokens,
       combatRound: savedBattlemap.combatRound,
       activeTurnTokenId: savedBattlemap.activeTurnTokenId,
     });
+    onUpdateBattlemap(toSave);
+    setSavedSizeLabel(
+      toSave.cols !== battlemap.cols || toSave.rows !== battlemap.rows
+        ? ` · zugeschnitten auf ${toSave.cols}×${toSave.rows}`
+        : ''
+    );
     setSavedNotice(true);
     setTimeout(() => setSavedNotice(false), 1800);
   };
@@ -845,7 +858,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
             }`}
           >
             <Save className={`h-3.5 w-3.5 ${hasUnsavedChanges ? 'text-[#0D1015]' : 'text-[#D4A14B]'}`} />
-            {savedNotice ? 'Gespeichert' : hasUnsavedChanges ? 'Speichern*' : 'Speichern'}
+            {savedNotice ? `Gespeichert${savedSizeLabel}` : hasUnsavedChanges ? 'Speichern*' : 'Speichern'}
           </button>
 
           {hasUnsavedChanges && (
@@ -874,7 +887,11 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
             type="button"
             onClick={() =>
               onCreateBattlemap(
-                createEmptyBattleMap(`Battlemap ${battlemaps.length + 1}`)
+                createEmptyBattleMap(
+                  `Battlemap ${battlemaps.length + 1}`,
+                  MAX_CUSTOM_BATTLEMAP_SIZE,
+                  MAX_CUSTOM_BATTLEMAP_SIZE
+                )
               )
             }
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#161B22] px-3 text-xs font-medium text-slate-200 hover:border-slate-500 whitespace-nowrap"
@@ -1128,6 +1145,16 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               >
                 An Bildschirm
               </button>
+              {!isStandard && (
+                <button
+                  type="button"
+                  title={`Fläche auf das Maximum (${maxGridSize}×${maxGridSize}) erweitern – beim Speichern wird wieder auf den bearbeiteten Bereich zugeschnitten`}
+                  onClick={() => handleApplyGridSize(maxGridSize, maxGridSize)}
+                  className="h-8 rounded-md border border-slate-700 bg-[#0D1015] px-2.5 text-xs font-medium text-slate-200 hover:border-[#D4A14B] hover:text-white whitespace-nowrap"
+                >
+                  Max
+                </button>
+              )}
             </div>
 
             <div className="flex items-center gap-1 text-xs text-slate-400">

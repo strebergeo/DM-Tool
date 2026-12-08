@@ -214,6 +214,20 @@ export const PlayerBattlemapView: React.FC = () => {
 
   const effectiveScale = fitScale * zoom;
 
+  // Karte darf beim Verschieben nie ganz aus dem Bild geraten (mind. ~120 px bleiben sichtbar)
+  const clampPan = (x: number, y: number, scale: number) => {
+    const halfW = (baseMapWidth * scale) / 2;
+    const halfH = (baseMapHeight * scale) / 2;
+    const keepX = Math.min(120, halfW * 2);
+    const keepY = Math.min(120, halfH * 2);
+    const maxX = viewportSize.width / 2 + halfW - keepX;
+    const maxY = viewportSize.height / 2 + halfH - keepY;
+    return {
+      x: Math.round(Math.min(maxX, Math.max(-maxX, x))),
+      y: Math.round(Math.min(maxY, Math.max(-maxY, y))),
+    };
+  };
+
   // visibleCells: cell in player sight (or un-fogged if no player tokens); dissolves dynamically as players move/open doors
   // torchLight / torchColorLight: multi-color ambient light cast by torches, passing through glass windows
   const { visibleCells, torchLight, torchColorLight } = useMemo(
@@ -233,7 +247,7 @@ export const PlayerBattlemapView: React.FC = () => {
       onMouseMove={(e) => {
         revealHud();
         if (!isPanning) return;
-        setPan({ x: e.clientX - panStart.x, y: e.clientY - panStart.y });
+        setPan(clampPan(e.clientX - panStart.x, e.clientY - panStart.y, effectiveScale));
       }}
       onMouseUp={(e) => {
         setIsPanning(false);
@@ -254,8 +268,23 @@ export const PlayerBattlemapView: React.FC = () => {
       }}
       onWheel={(e) => {
         revealHud();
-        const delta = e.deltaY < 0 ? 0.1 : -0.1;
-        setZoom((z) => Math.min(3.0, Math.max(0.5, Number((z + delta).toFixed(2)))));
+        // Zoom auf die Mausposition: der Punkt unter dem Mauszeiger bleibt an seiner Stelle
+        const factor = e.deltaY < 0 ? 1.1 : 1 / 1.1;
+        const nextZoom = Math.min(6, Math.max(0.5, Number((zoom * factor).toFixed(3))));
+        if (nextZoom === zoom) return;
+        const nextScale = fitScale * nextZoom;
+        const cx = viewportSize.width / 2;
+        const cy = viewportSize.height / 2;
+        const localX = (e.clientX - cx - pan.x) / effectiveScale;
+        const localY = (e.clientY - cy - pan.y) / effectiveScale;
+        setZoom(nextZoom);
+        setPan(
+          clampPan(
+            e.clientX - cx - localX * nextScale,
+            e.clientY - cy - localY * nextScale,
+            nextScale
+          )
+        );
       }}
     >
       {/* Clean Battlemap Canvas auto-scaled to fill the monitor */}
@@ -263,6 +292,7 @@ export const PlayerBattlemapView: React.FC = () => {
         style={{
           transform: `translate(${pan.x}px, ${pan.y}px) scale(${effectiveScale})`,
           transformOrigin: 'center center',
+          willChange: 'transform',
         }}
         className={`relative shadow-2xl ${
           isPanning ? 'cursor-grabbing' : 'cursor-grab'
@@ -531,7 +561,7 @@ export const PlayerBattlemapView: React.FC = () => {
         </span>
         <button
           type="button"
-          onClick={() => setZoom((z) => Math.min(3.0, Number((z + 0.15).toFixed(2))))}
+          onClick={() => setZoom((z) => Math.min(6, Number((z + 0.15).toFixed(2))))}
           title="Heranzoomen"
           className="inline-flex h-8 w-8 items-center justify-center rounded text-slate-300 hover:bg-slate-800 hover:text-white"
         >
