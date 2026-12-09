@@ -338,6 +338,7 @@ function DmWorkbench() {
       tileColors: activeBattlemap.tileColors,
       objects: activeBattlemap.objects,
       torchColors: activeBattlemap.torchColors,
+      startPosition: activeBattlemap.startPosition,
       tokens: activeBattlemap.tokens.map((t) => {
         const linkedPc =
           t.kind === 'player' && t.sourceId

@@ -196,12 +196,6 @@ export const PlayerBattlemapView: React.FC = () => {
     };
   }, []);
 
-  // Re-center cleanly when switching maps or resizing grid
-  useEffect(() => {
-    setZoom(1);
-    setPan({ x: 0, y: 0 });
-  }, [battlemap.id, battlemap.cols, battlemap.rows]);
-
   const cellSize = 48;
   const baseMapWidth = Math.max(1, battlemap.cols * cellSize);
   const baseMapHeight = Math.max(1, battlemap.rows * cellSize);
@@ -212,16 +206,50 @@ export const PlayerBattlemapView: React.FC = () => {
     return fitMode === 'cover' ? Math.max(scaleX, scaleY) : Math.min(scaleX, scaleY);
   }, [viewportSize.width, viewportSize.height, baseMapWidth, baseMapHeight, fitMode]);
 
+  // Beim Wechsel der Karte / Rastergröße / des Startpunkts: Ansicht auf den im Map-Creator
+  // gesetzten Startpunkt der Spielertokens zentrieren (ohne Startpunkt: ganze Karte mittig).
+  const startX = battlemap.startPosition?.x;
+  const startY = battlemap.startPosition?.y;
+  const fitScaleRef = useRef(fitScale);
+  fitScaleRef.current = fitScale;
+  useEffect(() => {
+    const hasStart =
+      startX !== undefined &&
+      startY !== undefined &&
+      startX >= 0 &&
+      startY >= 0 &&
+      startX < battlemap.cols &&
+      startY < battlemap.rows;
+    if (!hasStart) {
+      setZoom(1);
+      setPan({ x: 0, y: 0 });
+      return;
+    }
+    // Mindestens ~64 px pro Kachel auf dem Monitor, damit der Startpunkt wirklich die Mitte ist
+    const baseScale = fitScaleRef.current;
+    const nextZoom = Math.min(6, Math.max(1, 64 / (cellSize * baseScale)));
+    const scale = baseScale * nextZoom;
+    const mapW = battlemap.cols * cellSize;
+    const mapH = battlemap.rows * cellSize;
+    const maxX = Math.max(0, (mapW * scale - viewportSize.width) / 2);
+    const maxY = Math.max(0, (mapH * scale - viewportSize.height) / 2);
+    const wantX = (mapW / 2 - (startX + 0.5) * cellSize) * scale;
+    const wantY = (mapH / 2 - (startY + 0.5) * cellSize) * scale;
+    setZoom(nextZoom);
+    setPan({
+      x: Math.round(Math.min(maxX, Math.max(-maxX, wantX))),
+      y: Math.round(Math.min(maxY, Math.max(-maxY, wantY))),
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [battlemap.id, battlemap.cols, battlemap.rows, startX, startY]);
+
   const effectiveScale = fitScale * zoom;
 
-  // Karte darf beim Verschieben nie ganz aus dem Bild geraten (mind. ~120 px bleiben sichtbar)
+  // Kartenkanten bleiben fest: Die Karte lässt sich nur so weit verschieben, wie sie das Bild füllt –
+  // nie ins Leere links/oben/rechts/unten. Ist sie kleiner als das Bild, bleibt sie mittig.
   const clampPan = (x: number, y: number, scale: number) => {
-    const halfW = (baseMapWidth * scale) / 2;
-    const halfH = (baseMapHeight * scale) / 2;
-    const keepX = Math.min(120, halfW * 2);
-    const keepY = Math.min(120, halfH * 2);
-    const maxX = viewportSize.width / 2 + halfW - keepX;
-    const maxY = viewportSize.height / 2 + halfH - keepY;
+    const maxX = Math.max(0, (baseMapWidth * scale - viewportSize.width) / 2);
+    const maxY = Math.max(0, (baseMapHeight * scale - viewportSize.height) / 2);
     return {
       x: Math.round(Math.min(maxX, Math.max(-maxX, x))),
       y: Math.round(Math.min(maxY, Math.max(-maxY, y))),

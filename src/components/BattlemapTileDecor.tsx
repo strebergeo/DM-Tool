@@ -198,6 +198,63 @@ export const FloorTextureLayer: React.FC<FloorTextureLayerProps> = ({ tile, x, y
   return null;
 };
 
+// ---- Hilfen für organische Blutformen (Lache, Fleck) ----
+const bloodHash = (a: number, b: number) => {
+  const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+  return v - Math.floor(v);
+};
+
+/** Geschlossener, weich gerundeter Pfad durch die Punkte (Catmull-Rom → Bézier). */
+const smoothClosedPath = (pts: Array<[number, number]>) => {
+  const n = pts.length;
+  const f = (v: number) => v.toFixed(2);
+  let d = `M ${f(pts[0][0])} ${f(pts[0][1])}`;
+  for (let i = 0; i < n; i++) {
+    const p0 = pts[(i - 1 + n) % n];
+    const p1 = pts[i];
+    const p2 = pts[(i + 1) % n];
+    const p3 = pts[(i + 2) % n];
+    d += ` C ${f(p1[0] + (p2[0] - p0[0]) / 6)} ${f(p1[1] + (p2[1] - p0[1]) / 6)}, ${f(p2[0] - (p3[0] - p1[0]) / 6)} ${f(p2[1] - (p3[1] - p1[1]) / 6)}, ${f(p2[0])} ${f(p2[1])}`;
+  }
+  return d + ' Z';
+};
+
+/**
+ * Unregelmäßiger, organischer Klecks um (cx, cy) mit mittlerem Radius r.
+ * `irr` = Unregelmäßigkeit, `lobes` = Ausläufer (Winkel in Bogenmaß, Stärke, Breite),
+ * `stretch` streckt entlang `rot` (Bogenmaß). Alles deterministisch aus `seed`.
+ */
+const organicBlob = (
+  cx: number,
+  cy: number,
+  r: number,
+  seed: number,
+  irr = 0.18,
+  lobes: Array<{ a: number; k: number; w: number }> = [],
+  stretch = 1,
+  rot = 0,
+  n = 16
+) => {
+  const ph = [bloodHash(seed, 1) * 6.28, bloodHash(seed, 2) * 6.28, bloodHash(seed, 3) * 6.28];
+  const pts: Array<[number, number]> = [];
+  for (let i = 0; i < n; i++) {
+    const t = (i / n) * Math.PI * 2;
+    let rr = 1 + irr * (0.5 * Math.sin(2 * t + ph[0]) + 0.3 * Math.sin(3 * t + ph[1]) + 0.2 * Math.sin(5 * t + ph[2]));
+    for (const l of lobes) {
+      let dt = Math.abs(t - l.a);
+      dt = Math.min(dt, Math.PI * 2 - dt);
+      rr += l.k * Math.exp(-(dt * dt) / (l.w * l.w));
+    }
+    const ex = Math.cos(t) * r * rr * stretch;
+    const ey = Math.sin(t) * r * rr;
+    pts.push([
+      cx + ex * Math.cos(rot) - ey * Math.sin(rot),
+      cy + ex * Math.sin(rot) + ey * Math.cos(rot),
+    ]);
+  }
+  return smoothClosedPath(pts);
+};
+
 interface BattleObjectIconProps {
   type: BattleObjectType;
   className?: string;
@@ -636,111 +693,149 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
       );
 
     case 'blood_splatter': {
-      const posX = x ?? 3;
-      const posY = y ?? 7;
-      const rot = ((posX * 19 + posY * 31) % 4) * 90;
-      const alt = (posX + posY) % 3;
+      // Blutfleck: Aufprallpunkt mit gerichtetem Spritzmuster – längliche Tropfen, die nach außen
+      // kleiner werden, dazu feiner Sprühnebel. Richtung und Form hängen vom Feld ab.
+      const px = x ?? 3;
+      const py = y ?? 7;
+      const dirA = bloodHash(px, py) * Math.PI * 2;
+      const count = 9 + Math.floor(bloodHash(px + 1, py + 2) * 4);
+      const colors = ['#5E0A0A', '#7A1010', '#6B0F1A', '#8B1515', '#4D0808'];
+      const drops = Array.from({ length: count }, (_, i) => {
+        const ang = dirA + (bloodHash(px * 3 + i, py + 5) - 0.5) * 3.9; // Kegel um die Hauptrichtung
+        const align = Math.cos(ang - dirA);
+        const dist = 8 + (0.45 + 0.55 * Math.max(0, align)) * (6 + bloodHash(px + i, py * 3 + 1) * 9);
+        const size = 0.75 + bloodHash(px * 5 + i, py + 9) * 1.35 * (1.1 - dist / 24);
+        return {
+          x: 20 + Math.cos(ang) * dist,
+          y: 20 + Math.sin(ang) * dist,
+          rx: Math.max(0.7, size * (1.5 + bloodHash(i, px) * 1.2)),
+          ry: Math.max(0.55, size * 0.7),
+          deg: (ang * 180) / Math.PI,
+          fill: colors[Math.floor(bloodHash(px + i * 2, py + 4) * colors.length)],
+          ang,
+          dist,
+        };
+      }).filter((d) => d.x > 2.5 && d.x < 37.5 && d.y > 2.5 && d.y < 37.5);
+      const specks = Array.from({ length: 12 }, (_, i) => {
+        const ang = dirA + (bloodHash(px + i * 4, py + 13) - 0.5) * 5;
+        const dist = 6 + bloodHash(px * 2 + i, py * 7) * 15;
+        return {
+          x: 20 + Math.cos(ang) * dist,
+          y: 20 + Math.sin(ang) * dist,
+          r: 0.35 + bloodHash(i + px, py + 3) * 0.55,
+        };
+      }).filter((d) => d.x > 2 && d.x < 38 && d.y > 2 && d.y < 38);
+      const lobes = [
+        { a: dirA, k: 0.35, w: 0.5 },
+        { a: dirA + 2.2, k: 0.18, w: 0.45 },
+      ];
       return (
         <svg viewBox="0 0 40 40" className={className}>
-          <g transform={`rotate(${rot} 20 20)`}>
-            {/* Fine outward spatter droplets */}
-            <circle cx="8" cy="9" r="1.3" fill="#6B0F1A" opacity="0.85" />
-            <circle cx="6" cy="18" r="0.9" fill="#991B1B" opacity="0.9" />
-            <circle cx="32" cy="7" r="1.1" fill="#7F1D1D" opacity="0.9" />
-            <circle cx="35" cy="19" r="1.4" fill="#6B0F1A" opacity="0.85" />
-            <circle cx="10" cy="33" r="1.2" fill="#7F1D1D" opacity="0.8" />
-            <circle cx="29" cy="32" r="1.5" fill="#580505" opacity="0.9" />
-            <circle cx="16" cy="36" r="0.8" fill="#991B1B" opacity="0.75" />
-            <circle cx="34" cy="27" r="0.9" fill="#7F1D1D" opacity="0.8" />
-            <circle cx="14" cy="5" r="0.8" fill="#580505" opacity="0.8" />
-
-            {/* Dynamic impact splatter streaks */}
-            <path
-              d={
-                alt === 0
-                  ? 'M20 20 Q12 14 7 13 M20 20 Q26 12 31 8 M20 20 Q28 26 33 28 M20 20 Q13 27 9 32'
-                  : alt === 1
-                  ? 'M20 20 Q11 17 6 18 M20 20 Q27 10 33 7 M20 20 Q31 22 36 21 M20 20 Q14 29 11 35'
-                  : 'M20 20 Q14 11 9 8 M20 20 Q29 14 34 11 M20 20 Q25 29 28 34 M20 20 Q11 25 7 28'
-              }
-              fill="none"
-              stroke="#7F1D1D"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-              opacity="0.85"
-            />
-
-            {/* Central main splatter pool with jagged edges */}
-            <path
-              d="M17 13 C23 11 27 14 28 18 C29 21 26 25 24 27 C21 30 16 29 14 26 C11 23 12 16 17 13 Z"
-              fill="#580505"
-            />
-            <path
-              d="M18 15 C22 13 25 15 26 18 C27 21 24 24 22 25 C19 27 16 26 15 24 C13 21 14 17 18 15 Z"
-              fill="#7F1D1D"
-              opacity="0.9"
-            />
-            {/* Specular wet highlight */}
-            <circle cx="21" cy="18" r="1.8" fill="#EF4444" opacity="0.45" />
-            <circle cx="22" cy="17" r="0.8" fill="#FCA5A5" opacity="0.6" />
-          </g>
+          {/* Feine Spritzer und Sprühnebel */}
+          {specks.map((sp, i) => (
+            <circle key={`s${i}`} cx={sp.x} cy={sp.y} r={sp.r} fill="#6B0F1A" opacity="0.8" />
+          ))}
+          {/* Längliche Tropfen, mit dem Kopf nach außen */}
+          {drops.map((d, i) => (
+            <g key={`d${i}`}>
+              <path
+                d={`M 20 20 L ${(20 + Math.cos(d.ang) * (d.dist - d.rx)).toFixed(2)} ${(20 + Math.sin(d.ang) * (d.dist - d.rx)).toFixed(2)}`}
+                stroke={d.fill}
+                strokeWidth={Math.max(0.4, d.ry * 0.55)}
+                strokeLinecap="round"
+                opacity="0.55"
+                fill="none"
+              />
+              <ellipse
+                cx={d.x}
+                cy={d.y}
+                rx={d.rx}
+                ry={d.ry}
+                fill={d.fill}
+                transform={`rotate(${d.deg.toFixed(1)} ${d.x.toFixed(2)} ${d.y.toFixed(2)})`}
+              />
+            </g>
+          ))}
+          {/* Aufprallpunkt */}
+          <path d={organicBlob(20, 20, 5.4, px * 7 + py, 0.28, lobes)} fill="#5E0A0A" />
+          <path d={organicBlob(19.6, 19.4, 3.6, px * 5 + py + 3, 0.25, [], 1, dirA)} fill="#7A1010" />
+          <ellipse cx="18.8" cy="18" rx="1.5" ry="0.8" fill="#E26666" opacity="0.4" transform="rotate(-25 18.8 18)" />
         </svg>
       );
     }
 
     case 'blood_pool': {
-      const posX = x ?? 4;
-      const posY = y ?? 8;
-      const rot = ((posX * 13 + posY * 23) % 4) * 90;
+      // Blutlache: flache, ausgelaufene Pfütze mit unregelmäßigem Rand und kleinen Ausläufern.
+      // Gleiche Grundform in drei Tiefen (außen dünn und heller, innen dicker und dunkler),
+      // weicher Glanz und ein paar abgesetzte Tropfen. Form hängt vom Feld ab.
+      const px = x ?? 4;
+      const py = y ?? 8;
+      const seed = px * 11 + py * 17;
+      const rot = bloodHash(px, py + 3) * Math.PI * 2;
+      const lobes = [
+        { a: bloodHash(px + 2, py) * Math.PI * 2, k: 0.24, w: 0.4 },
+        { a: bloodHash(px, py + 6) * Math.PI * 2, k: 0.16, w: 0.5 },
+      ];
+      const stretch = 1 + bloodHash(px + 5, py + 1) * 0.2;
+      const shape = (r: number, dx = 0, dy = 0, sd = 0) =>
+        organicBlob(20 + dx, 20 + dy, r, seed + sd, 0.17, lobes, stretch, rot);
+      const beads = Array.from({ length: 4 }, (_, i) => {
+        const ang = bloodHash(px + i * 3, py + 2) * Math.PI * 2;
+        const dist = 15.5 + bloodHash(px * 2 + i, py + 8) * 3;
+        return {
+          x: 20 + Math.cos(ang) * dist,
+          y: 20 + Math.sin(ang) * dist,
+          r: 0.6 + bloodHash(i + px, py * 3) * 1,
+          on: bloodHash(px + i, py + i) > 0.3,
+        };
+      }).filter((d) => d.on && d.x > 2.5 && d.x < 37.5 && d.y > 2.5 && d.y < 37.5);
+      const gl = bloodHash(px + 9, py + 4) * Math.PI * 2;
+      const gx = 20 + Math.cos(gl) * 3.2;
+      const gy = 20 + Math.sin(gl) * 3.2;
       return (
         <svg viewBox="0 0 40 40" className={className}>
-          <g transform={`rotate(${rot} 20 20)`}>
-            {/* Sub-surface soaking halo */}
-            <ellipse cx="20" cy="20" rx="14" ry="12" fill="#3B0707" opacity="0.4" />
-
-            {/* Droplets around perimeter */}
-            <circle cx="6" cy="15" r="1.2" fill="#580505" opacity="0.8" />
-            <circle cx="34" cy="14" r="1.4" fill="#6B0F1A" opacity="0.85" />
-            <circle cx="33" cy="28" r="1.1" fill="#7F1D1D" opacity="0.9" />
-            <circle cx="9" cy="29" r="1.3" fill="#580505" opacity="0.85" />
-            <circle cx="21" cy="5" r="1" fill="#7F1D1D" opacity="0.8" />
-            <circle cx="23" cy="35" r="1.2" fill="#580505" opacity="0.8" />
-
-            {/* Main puddle blob */}
-            <path
-              d="M12 16 C9 11 17 8 24 9 C30 10 33 15 31 22 C29 29 23 32 16 30 C10 28 8 22 12 16 Z"
-              fill="#4A0505"
-            />
-            <path
-              d="M14 17 C11 13 18 10 23 11 C28 12 30 16 29 21 C27 27 22 29 17 28 C12 26 11 21 14 17 Z"
-              fill="#7F1D1D"
-              opacity="0.88"
-            />
-
-            {/* Thick coagulated blood clot center */}
-            <ellipse cx="21" cy="19" rx="6" ry="4.5" fill="#380404" />
-            {/* Wet specular light sheen */}
-            <ellipse cx="19" cy="17" rx="4" ry="2" fill="#DC2626" opacity="0.4" />
-            <ellipse cx="18" cy="16.5" rx="1.8" ry="0.9" fill="#FCA5A5" opacity="0.55" />
-          </g>
+          {/* Eingesickerter Rand */}
+          <path d={shape(11.6, 0, 0, 0)} fill="#3A0707" opacity="0.28" transform="translate(0.6 0.8) scale(1.1) translate(-2 -2)" />
+          {beads.map((bd, i) => (
+            <circle key={i} cx={bd.x} cy={bd.y} r={bd.r} fill="#640C0C" opacity="0.9" />
+          ))}
+          {/* Lache */}
+          <path d={shape(10.6)} fill="#74100F" stroke="#3F0707" strokeWidth="0.45" strokeOpacity="0.45" />
+          <path d={shape(8.2, 0.3, 0.3)} fill="#620C0C" />
+          <path d={shape(5.2, 0.6, 0.5)} fill="#500909" />
+          {/* Weicher, nasser Glanz */}
+          <ellipse
+            cx={gx}
+            cy={gy}
+            rx="3.4"
+            ry="1.2"
+            fill="#F29A9A"
+            opacity="0.28"
+            transform={`rotate(${((gl * 180) / Math.PI + 90).toFixed(1)} ${gx.toFixed(2)} ${gy.toFixed(2)})`}
+          />
+          <ellipse cx={gx - 0.4} cy={gy - 0.5} rx="1.1" ry="0.6" fill="#FFD0D0" opacity="0.45" />
         </svg>
       );
     }
 
     case 'blood_trail': {
+      // Blutspur als unregelmäßige Schmierspur statt gleichmäßigem Strahl:
+      // Breite und Mittellinie schwanken sanft entlang der Spur. Die Schwankung hängt nur von der
+      // globalen Feldposition ab, sodass benachbarte Felder an der Kante exakt dieselbe Form haben
+      // (nahtlos). Enden laufen spitz zu, an Kurven und Kreuzungen wird die Form zur Mitte hin
+      // ruhiger und mit einem runden Knoten verbunden. Dazu kommen Spritzer und Glanzpunkte.
       const cx = x ?? 0;
       const cy = y ?? 0;
+      const hasPos = x !== undefined && y !== undefined;
       const isTrail = (nx: number, ny: number) => allObjects?.[`${nx},${ny}`] === 'blood_trail';
 
-      const left = x !== undefined && y !== undefined ? isTrail(cx - 1, cy) : false;
-      const right = x !== undefined && y !== undefined ? isTrail(cx + 1, cy) : false;
-      const up = x !== undefined && y !== undefined ? isTrail(cx, cy - 1) : false;
-      const down = x !== undefined && y !== undefined ? isTrail(cx, cy + 1) : false;
+      const left = hasPos ? isTrail(cx - 1, cy) : false;
+      const right = hasPos ? isTrail(cx + 1, cy) : false;
+      const up = hasPos ? isTrail(cx, cy - 1) : false;
+      const down = hasPos ? isTrail(cx, cy + 1) : false;
 
-      const count = (left ? 1 : 0) + (right ? 1 : 0) + (up ? 1 : 0) + (down ? 1 : 0);
-
-      // Icon preview or isolated single cell
-      if (count === 0) {
+      // Symbol im Werkzeug-Menü oder einzelnes Feld ohne Nachbarn
+      if (!left && !right && !up && !down) {
         return (
           <svg viewBox="0 0 40 40" className={className}>
             <path
@@ -756,115 +851,96 @@ export const BattleObjectIcon: React.FC<BattleObjectIconProps> = ({
         );
       }
 
-      // Horizontal straight
-      if ((left || right) && !up && !down) {
-        return (
-          <svg viewBox="0 0 40 40" className={className}>
-            <path
-              d="M 0 10 C 10 8, 30 12, 40 10 L 40 30 C 30 32, 10 28, 0 30 Z"
-              fill="#4A0505"
-              opacity="0.95"
-            />
-            <path
-              d="M 0 14 C 15 12, 25 18, 40 13 L 40 27 C 25 22, 15 28, 0 26 Z"
-              fill="#7F1D1D"
-              opacity="0.9"
-            />
-            <path d="M 0 17 Q 20 21, 40 17" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
-            <path d="M 0 21 Q 20 19, 40 22" stroke="#EF4444" strokeWidth="1.2" strokeLinecap="round" opacity="0.5" fill="none" />
-            <circle cx="20" cy="19" r="1.5" fill="#380404" />
-          </svg>
-        );
-      }
+      type Dir = 'l' | 'r' | 'u' | 'd';
+      const dirs = [left && 'l', right && 'r', up && 'u', down && 'd'].filter(Boolean) as Dir[];
+      const isStraight = (left && right && !up && !down) || (up && down && !left && !right);
+      const isEnd = dirs.length === 1;
+      const horizontal = left || right;
 
-      // Vertical straight
-      if ((up || down) && !left && !right) {
-        return (
-          <svg viewBox="0 0 40 40" className={className}>
-            <path
-              d="M 10 0 C 8 10, 12 30, 10 40 L 30 40 C 32 30, 28 10, 30 0 Z"
-              fill="#4A0505"
-              opacity="0.95"
-            />
-            <path
-              d="M 14 0 C 12 15, 18 25, 13 40 L 27 40 C 22 25, 28 15, 26 0 Z"
-              fill="#7F1D1D"
-              opacity="0.9"
-            />
-            <path d="M 17 0 Q 21 20, 17 40" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
-            <path d="M 21 0 Q 19 20, 22 40" stroke="#EF4444" strokeWidth="1.2" strokeLinecap="round" opacity="0.5" fill="none" />
-            <circle cx="20" cy="20" r="1.5" fill="#380404" />
-          </svg>
-        );
-      }
+      const BLEED = 1.5; // Überstand über die Zellkante (gleiche Form wie beim Nachbarn)
+      const BASE = 6.4; // halbe Breite der Spur in Zelleinheiten (Zelle = 40)
+      // Sanftes, deterministisches Rauschen (−1…1) aus der globalen Position g
+      const nz = (g: number, p: number) =>
+        Math.sin(g * 2.3 + p) * 0.5 + Math.sin(g * 5.1 + p * 1.7 + 2.7) * 0.3 + Math.sin(g * 9.7 + p * 2.3 + 0.4) * 0.2;
+      const hash = (a: number, b: number) => {
+        const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453;
+        return v - Math.floor(v);
+      };
 
-      // Corner Left & Down
-      if (left && down && !right && !up) {
-        return (
-          <svg viewBox="0 0 40 40" className={className}>
-            <path d="M 0 10 C 15 10, 30 20, 30 40 L 10 40 C 10 25, 5 15, 0 30 Z" fill="#4A0505" opacity="0.95" />
-            <path d="M 0 14 C 18 14, 26 22, 26 40 L 14 40 C 14 24, 8 18, 0 20 Z" fill="#7F1D1D" opacity="0.9" />
-            <path d="M 0 17 Q 18 17, 21 40" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
-            <circle cx="16" cy="28" r="1.5" fill="#380404" />
-          </svg>
-        );
-      }
+      // Pfad eines Spurstücks vom Mittelpunkt (t = 0) zur Zellkante (t = 1) und etwas darüber hinaus.
+      const armPath = (dir: Dir, f: number) => {
+        const sign = dir === 'l' || dir === 'u' ? -1 : 1;
+        const vertical = dir === 'u' || dir === 'd';
+        const cell = vertical ? cy : cx;
+        const phase = vertical ? 41 : 0;
+        const steps = 10;
+        const tMax = 1 + BLEED / 20;
+        const top: string[] = [];
+        const bottom: string[] = [];
+        for (let i = 0; i <= steps; i++) {
+          const t = (i / steps) * tMax;
+          const tt = Math.min(1, t);
+          const g = cell + 0.5 + sign * 0.5 * t + phase;
+          // Spitz zulaufende Enden, ruhigere Form im Knoten an Kurven/Kreuzungen
+          const taper = isEnd ? 0.35 + 0.65 * tt : 1;
+          const calm = isStraight || isEnd ? 1 : tt;
+          const c = 1.1 * nz(g, 0.6) * calm * taper;
+          const ht = (BASE + 1.5 * nz(g, 1.9) * calm) * taper * f;
+          const hb = (BASE + 1.5 * nz(g, 4.2) * calm) * taper * f;
+          const a = 20 + sign * 20 * t;
+          const p1 = 20 + c - ht;
+          const p2 = 20 + c + hb;
+          top.push(vertical ? `${p1.toFixed(2)} ${a.toFixed(2)}` : `${a.toFixed(2)} ${p1.toFixed(2)}`);
+          bottom.push(vertical ? `${p2.toFixed(2)} ${a.toFixed(2)}` : `${a.toFixed(2)} ${p2.toFixed(2)}`);
+        }
+        return `M ${top.join(' L ')} L ${bottom.reverse().join(' L ')} Z`;
+      };
 
-      // Corner Left & Up
-      if (left && up && !right && !down) {
-        return (
-          <svg viewBox="0 0 40 40" className={className}>
-            <path d="M 0 30 C 15 30, 30 20, 30 0 L 10 0 C 10 15, 5 25, 0 10 Z" fill="#4A0505" opacity="0.95" />
-            <path d="M 0 26 C 18 26, 26 18, 26 0 L 14 0 C 14 16, 8 22, 0 20 Z" fill="#7F1D1D" opacity="0.9" />
-            <path d="M 0 23 Q 18 23, 21 0" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
-            <circle cx="16" cy="12" r="1.5" fill="#380404" />
-          </svg>
-        );
-      }
+      const knotR = (f: number) => (isEnd ? BASE * 0.35 * 1.08 : BASE * 1.06) * f;
 
-      // Corner Right & Down
-      if (right && down && !left && !up) {
-        return (
-          <svg viewBox="0 0 40 40" className={className}>
-            <path d="M 40 10 C 25 10, 10 20, 10 40 L 30 40 C 30 25, 35 15, 40 30 Z" fill="#4A0505" opacity="0.95" />
-            <path d="M 40 14 C 22 14, 14 22, 14 40 L 26 40 C 26 24, 32 18, 40 20 Z" fill="#7F1D1D" opacity="0.9" />
-            <path d="M 40 17 Q 22 17, 19 40" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
-            <circle cx="24" cy="28" r="1.5" fill="#380404" />
-          </svg>
-        );
-      }
+      // Spritzer neben der Spur (nur innerhalb der Zelle)
+      const splashes = [0, 1]
+        .map((i) => {
+          if (hash(cx + i * 3, cy + i * 5) < 0.45) return null;
+          const side = hash(cx * 2 + i, cy + 7) > 0.5 ? 1 : -1;
+          const along = 6 + hash(cy + i * 4, cx + 2) * 28;
+          const perp = side * (BASE + 3.4 + hash(cx + 9 * i, cy * 3) * 3);
+          const r = 0.7 + hash(cx * 5 + i, cy + 11) * 1.0;
+          return horizontal
+            ? { x: along, y: 20 + perp, r }
+            : { x: 20 + perp, y: along, r };
+        })
+        .filter(Boolean) as Array<{ x: number; y: number; r: number }>;
 
-      // Corner Right & Up
-      if (right && up && !left && !down) {
-        return (
-          <svg viewBox="0 0 40 40" className={className}>
-            <path d="M 40 30 C 25 30, 10 20, 10 0 L 30 0 C 30 15, 35 25, 40 10 Z" fill="#4A0505" opacity="0.95" />
-            <path d="M 40 26 C 22 26, 14 18, 14 0 L 26 0 C 26 16, 32 22, 40 20 Z" fill="#7F1D1D" opacity="0.9" />
-            <path d="M 40 23 Q 22 23, 19 0" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
-            <circle cx="24" cy="12" r="1.5" fill="#380404" />
-          </svg>
-        );
-      }
+      // Glanzpunkte (nasse Stellen) auf der Spur
+      const sheen = !isEnd && hash(cx + 4, cy + 1) > 0.3
+        ? (() => {
+            const along = 9 + hash(cx * 3, cy + 2) * 22;
+            return horizontal
+              ? { x: along, y: 19.2 + hash(cx, cy) * 1.6, rx: 3.2, ry: 1.1 }
+              : { x: 19.2 + hash(cx, cy) * 1.6, y: along, rx: 1.1, ry: 3.2 };
+          })()
+        : null;
 
-      // T-crossing / crossroad / multi-direction
       return (
-        <svg viewBox="0 0 40 40" className={className}>
-          <path
-            d="M 0 10 C 10 12, 30 10, 40 12 L 40 28 C 30 30, 10 28, 0 30 Z"
-            fill="#4A0505"
-            opacity="0.95"
-          />
-          {up && (
-            <path d="M 10 0 L 10 20 L 30 20 L 30 0 Z" fill="#4A0505" opacity="0.95" />
-          )}
-          {down && (
-            <path d="M 10 40 L 10 20 L 30 20 L 30 40 Z" fill="#4A0505" opacity="0.95" />
-          )}
-          <path d="M 0 17 Q 20 21, 40 17" stroke="#380404" strokeWidth="4" strokeLinecap="round" fill="none" />
-          {up && <path d="M 20 0 L 20 20" stroke="#380404" strokeWidth="3.5" strokeLinecap="round" fill="none" />}
-          {down && <path d="M 20 20 L 20 40" stroke="#380404" strokeWidth="3.5" strokeLinecap="round" fill="none" />}
-          <ellipse cx="20" cy="20" rx="5" ry="4" fill="#2B0505" />
-          <circle cx="20" cy="20" r="1.8" fill="#EF4444" opacity="0.65" />
+        <svg viewBox="0 0 40 40" className={className} style={{ overflow: 'visible' }}>
+          {/* Außenrand, helle Fläche, dunkler Kern – jeweils dieselbe Schwankung, nur schmaler */}
+          {dirs.map((d) => (
+            <path key={`o${d}`} d={armPath(d, 1)} fill="#560707" />
+          ))}
+          {!isStraight && <circle cx="20" cy="20" r={knotR(1)} fill="#560707" />}
+          {dirs.map((d) => (
+            <path key={`i${d}`} d={armPath(d, 0.7)} fill="#7A1515" />
+          ))}
+          {!isStraight && <circle cx="20" cy="20" r={knotR(0.7)} fill="#7A1515" />}
+          {dirs.map((d) => (
+            <path key={`c${d}`} d={armPath(d, 0.3)} fill="#661010" />
+          ))}
+          {!isStraight && <circle cx="20" cy="20" r={knotR(0.3)} fill="#661010" />}
+          {sheen && <ellipse cx={sheen.x} cy={sheen.y} rx={sheen.rx} ry={sheen.ry} fill="#D9534F" opacity="0.4" />}
+          {splashes.map((sp, i) => (
+            <circle key={i} cx={sp.x} cy={sp.y} r={sp.r} fill={i ? '#580505' : '#7F1D1D'} />
+          ))}
         </svg>
       );
     }
@@ -890,7 +966,11 @@ export const BattleObjectLayer: React.FC<BattleObjectLayerProps> = ({
   const torchPreset = isLightSource(objectType) ? getTorchLightPreset(torchColor) : null;
 
   return (
-    <div className="pointer-events-none absolute inset-0 z-[5] flex items-center justify-center p-0.5">
+    <div
+      className={`pointer-events-none absolute inset-0 z-[5] flex items-center justify-center ${
+        objectType === 'blood_trail' ? '' : 'p-0.5'
+      }`}
+    >
       {torchPreset && (
         <div
           className="pointer-events-none absolute -inset-3 rounded-full"
@@ -905,7 +985,7 @@ export const BattleObjectLayer: React.FC<BattleObjectLayerProps> = ({
         x={x}
         y={y}
         allObjects={allObjects}
-        className="relative h-full w-full drop-shadow-sm"
+        className={`relative h-full w-full ${objectType === 'blood_trail' ? '' : 'drop-shadow-sm'}`}
       />
     </div>
   );

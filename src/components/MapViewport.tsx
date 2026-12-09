@@ -41,6 +41,22 @@ interface UseMapCameraOptions {
    * Die Karte lässt sich nur so weit verschieben, wie sie reicht – nie ins Leere über/links von Feld 0,0.
    */
   pinTopLeft?: boolean;
+  /**
+   * Nur mit `pinTopLeft`: Die Karte lässt sich auch nach links/oben über den rechten/unteren Rand
+   * hinaus verschieben (mindestens ~96 px bleiben sichtbar), egal wie groß sie ist. Nur die linke und
+   * obere Kante bleiben fest. So bleiben auch kleine Karten frei beweglich (Spielmodus).
+   */
+  pinFreeEnd?: boolean;
+  /**
+   * Startpunkt (Feld), auf den die Ansicht zentriert wird – im Spielmodus der im Map-Creator
+   * gesetzte Spieler-Startpunkt. Ohne Angabe wird die ganze Karte zentriert.
+   * Die Kachelgröße ist dabei mindestens `focusCellPx`, damit der Startpunkt wirklich
+   * in der Mitte liegt und nicht nur die ganze Karte eingepasst wird.
+   * Zusammen mit `pinTopLeft` bleibt die Kante fest: Liegt der Startpunkt nahe am linken/oberen Rand,
+   * sitzt er links/oberhalb der Mitte, statt leeren Raum neben der Karte zu zeigen.
+   */
+  focusCell?: { x: number; y: number } | null;
+  focusCellPx?: number;
 }
 
 export interface MapCamera {
@@ -52,6 +68,8 @@ export interface MapCamera {
   outerRef: React.RefObject<HTMLDivElement | null>;
   /** Ganze Karte sichtbar machen und zentrieren. */
   fit: () => void;
+  /** Ansicht wieder auf den Startpunkt zentrieren (ohne Startpunkt: wie `fit`). */
+  focus: () => void;
   /** Zoomen um einen Faktor, optional um einen Punkt (in Bühnen-Pixeln). */
   zoomBy: (factor: number, anchor?: { x: number; y: number }) => void;
   /** Kachelgröße direkt setzen (zoomt um die Bühnenmitte). */
@@ -73,6 +91,9 @@ export function useMapCamera({
   reserveBottom = 16,
   comfortableStart,
   pinTopLeft = false,
+  pinFreeEnd = false,
+  focusCell = null,
+  focusCellPx = 48,
 }: UseMapCameraOptions): MapCamera {
   const outerRef = useRef<HTMLDivElement | null>(null);
   const [camera, setCamera] = useState<Camera>({ cellPx: 40, ox: 0, oy: 0 });
@@ -93,6 +114,12 @@ export function useMapCamera({
 
   const pinRef = useRef(pinTopLeft);
   pinRef.current = pinTopLeft;
+  const pinFreeRef = useRef(pinFreeEnd);
+  pinFreeRef.current = pinFreeEnd;
+  const focusRef = useRef(focusCell);
+  focusRef.current = focusCell;
+  const focusPxRef = useRef(focusCellPx);
+  focusPxRef.current = focusCellPx;
 
   const clampOffset = useCallback(
     (ox: number, oy: number, cellPx: number, vw: number, vh: number) => {
@@ -100,8 +127,15 @@ export function useMapCamera({
       const mapH = gridRef.current.rows * cellPx;
       if (pinRef.current) {
         // Kante 0,0 bleibt oben links; verschiebbar nur bis zum rechten/unteren Kartenrand
-        const minX = Math.min(FIT_PADDING, vw - FIT_PADDING - mapW);
-        const minY = Math.min(FIT_PADDING, vh - FIT_PADDING - mapH);
+        // (mit `pinFreeEnd`: bis nur noch ein Streifen der Karte sichtbar bleibt)
+        const keepX = Math.min(KEEP_VISIBLE_PX, mapW, vw);
+        const keepY = Math.min(KEEP_VISIBLE_PX, mapH, vh);
+        const minX = pinFreeRef.current
+          ? Math.min(FIT_PADDING, keepX - mapW)
+          : Math.min(FIT_PADDING, vw - FIT_PADDING - mapW);
+        const minY = pinFreeRef.current
+          ? Math.min(FIT_PADDING, keepY - mapH)
+          : Math.min(FIT_PADDING, vh - FIT_PADDING - mapH);
         return {
           ox: Math.round(clamp(ox, minX, FIT_PADDING)),
           oy: Math.round(clamp(oy, minY, FIT_PADDING)),
@@ -133,9 +167,28 @@ export function useMapCamera({
   const comfortableRef = useRef(comfortableStart);
   comfortableRef.current = comfortableStart;
 
-  // Startansicht beim Laden: ganze Karte – oder bei sehr großen Karten bequeme Kachelgröße oben links
+  // Ansicht auf den Startpunkt zentrieren (Feldmitte = Bühnenmitte); null ohne Startpunkt
+  const computeFocus = useCallback(
+    (vw: number, vh: number): Camera | null => {
+      const f = focusRef.current;
+      const { cols: c, rows: r } = gridRef.current;
+      if (!f || f.x < 0 || f.y < 0 || f.x >= c || f.y >= r) return null;
+      const whole = computeFit(vw, vh);
+      const cellPx = clamp(Math.max(whole.cellPx, focusPxRef.current), MIN_CELL_PX, MAX_CELL_PX);
+      return {
+        cellPx,
+        ...clampOffset(vw / 2 - (f.x + 0.5) * cellPx, vh / 2 - (f.y + 0.5) * cellPx, cellPx, vw, vh),
+      };
+    },
+    [computeFit, clampOffset]
+  );
+
+  // Startansicht beim Laden: Startpunkt zentriert – sonst ganze Karte (bei sehr großen Karten
+  // bequeme Kachelgröße oben links)
   const computeStart = useCallback(
     (vw: number, vh: number): Camera => {
+      const focused = computeFocus(vw, vh);
+      if (focused) return focused;
       const whole = computeFit(vw, vh);
       const comfy = comfortableRef.current;
       if (comfy && whole.cellPx < comfy.minCellPx) {
@@ -143,7 +196,7 @@ export function useMapCamera({
       }
       return whole;
     },
-    [computeFit]
+    [computeFit, computeFocus]
   );
 
   // Höhe der Bühne: freier Platz bis zum unteren Fensterrand (mindestens ~55 % der Fensterhöhe)
@@ -192,7 +245,7 @@ export function useMapCamera({
   // Einpassen bei neuer Karte / neuer Rastergröße; bei Größenänderung der Bühne anpassen
   useLayoutEffect(() => {
     if (!viewport) return;
-    const key = `${resetKey}|${cols}|${rows}`;
+    const key = `${resetKey}|${cols}|${rows}|${focusCell ? `${focusCell.x},${focusCell.y}` : '-'}`;
     const keyChanged = key !== lastKeyRef.current;
     const sizeChanged =
       !lastViewportRef.current ||
@@ -216,7 +269,7 @@ export function useMapCamera({
         }));
       }
     }
-  }, [viewport, resetKey, cols, rows, computeStart, clampOffset]);
+  }, [viewport, resetKey, cols, rows, focusCell?.x, focusCell?.y, computeStart, clampOffset]);
 
   const fit = useCallback(() => {
     const v = viewportRef.current;
@@ -224,6 +277,14 @@ export function useMapCamera({
     adjustedRef.current = false;
     setCamera(computeFit(v.w, v.h));
   }, [computeFit]);
+
+  const focus = useCallback(() => {
+    const v = viewportRef.current;
+    if (!v) return;
+    const next = computeFocus(v.w, v.h);
+    adjustedRef.current = false;
+    setCamera(next ?? computeFit(v.w, v.h));
+  }, [computeFocus, computeFit]);
 
   const zoomBy = useCallback(
     (factor: number, anchor?: { x: number; y: number }) => {
@@ -358,6 +419,7 @@ export function useMapCamera({
     stageHeight,
     outerRef,
     fit,
+    focus,
     zoomBy,
     setCellPx,
     panBy,

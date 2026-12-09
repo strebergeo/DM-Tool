@@ -1,8 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowDown,
-  ArrowLeft,
-  ArrowRight,
   ArrowUp,
   ChevronDown,
   ChevronRight,
@@ -153,6 +151,12 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
     cols: battlemap.cols,
     rows: battlemap.rows,
     resetKey: battlemap.id,
+    // Zentrierung immer auf den im Map-Creator gesetzten Startpunkt der Spielertokens
+    focusCell: battlemap.startPosition ?? null,
+    // Linke und obere Kartenkante bleiben fest (wie im Map-Creator), kein Herausschieben ins Leere
+    pinTopLeft: true,
+    // Rechts/unten frei: auch kleine Karten lassen sich verschieben, nur links/oben bleibt fest
+    pinFreeEnd: true,
   });
   const cellPx = camera.cellPx;
   const isPanning = camera.isPanning;
@@ -224,15 +228,6 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
         }
       }
     }
-  };
-
-  // Pfeil-Knöpfe: Ansicht schwenken (positive Werte = nach rechts/unten schauen)
-  const scrollByOffset = (dx: number, dy: number) => {
-    camera.panBy(-dx, -dy);
-  };
-
-  const scrollToCenter = () => {
-    camera.fit();
   };
 
   useEffect(() => {
@@ -809,6 +804,18 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
               +
             </button>
           </div>
+
+          {battlemap.startPosition && (
+            <button
+              type="button"
+              onClick={() => camera.focus()}
+              title="Ansicht auf den Startpunkt der Spielertokens zentrieren"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0D1015] px-3 text-xs font-medium text-slate-200 transition-colors hover:border-[#D4A14B] hover:text-white whitespace-nowrap"
+            >
+              <Crosshair className="h-3.5 w-3.5 text-emerald-400" />
+              <span>Startpunkt</span>
+            </button>
+          )}
 
           <button
             type="button"
@@ -1510,53 +1517,6 @@ export const BattlemapPlay: React.FC<BattlemapPlayProps> = ({
             </div>
             </MapViewport>
 
-          {/* Quick Floating Pan Controls & Center Button */}
-          <div className="pointer-events-auto absolute bottom-4 right-4 z-20 flex items-center gap-1 rounded-xl border border-slate-700/80 bg-[#161B22]/90 p-1.5 shadow-xl backdrop-blur-md">
-            <button
-              type="button"
-              title="Nach links schwenken"
-              onClick={() => scrollByOffset(-180, 0)}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-[#0D1015] text-slate-300 transition-colors hover:border-[#D4A14B] hover:text-white"
-            >
-              <ArrowLeft className="h-3.5 w-3.5" />
-            </button>
-            <div className="flex flex-col gap-1">
-              <button
-                type="button"
-                title="Nach oben schwenken"
-                onClick={() => scrollByOffset(0, -180)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-[#0D1015] text-slate-300 transition-colors hover:border-[#D4A14B] hover:text-white"
-              >
-                <ArrowUp className="h-3.5 w-3.5" />
-              </button>
-              <button
-                type="button"
-                title="Nach unten schwenken"
-                onClick={() => scrollByOffset(0, 180)}
-                className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-[#0D1015] text-slate-300 transition-colors hover:border-[#D4A14B] hover:text-white"
-              >
-                <ArrowDown className="h-3.5 w-3.5" />
-              </button>
-            </div>
-            <button
-              type="button"
-              title="Nach rechts schwenken"
-              onClick={() => scrollByOffset(180, 0)}
-              className="flex h-7 w-7 items-center justify-center rounded-lg border border-slate-700 bg-[#0D1015] text-slate-300 transition-colors hover:border-[#D4A14B] hover:text-white"
-            >
-              <ArrowRight className="h-3.5 w-3.5" />
-            </button>
-            <div className="mx-1 h-6 w-px bg-slate-700" />
-            <button
-              type="button"
-              title="Ganze Karte einpassen und zentrieren"
-              onClick={scrollToCenter}
-              className="inline-flex h-7 items-center gap-1.5 rounded-lg border border-slate-700 bg-[#0D1015] px-2 text-[11px] font-medium text-slate-200 transition-colors hover:border-[#D4A14B] hover:text-white"
-            >
-              <Crosshair className="h-3.5 w-3.5 text-[#D4A14B]" />
-              <span>Einpassen</span>
-            </button>
-          </div>
         </div>
       </div>
 

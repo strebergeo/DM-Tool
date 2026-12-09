@@ -345,6 +345,59 @@ export function resizeBattleMap(
 }
 
 /**
+ * Kleinste Rastergröße (Spalten × Zeilen), die alles bereits Gezeichnete behält – über alle Ebenen:
+ * Böden, Objekte, Farben, Kanten/Wände/Türen, Spielfiguren und Startposition.
+ * Die Karte wächst von links oben, daher zählt nur die rechte/untere Grenze des Inhalts.
+ * Mindestgröße ist 8×6. Leere Karten liefern genau diese Mindestgröße.
+ */
+export function getBattleMapMinSize(map: BattleMapState): { cols: number; rows: number } {
+  const layers = [map, ...(map.floors ?? [])];
+  let maxX = -1;
+  let maxY = -1;
+  const include = (x: number, y: number) => {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (x < 0 || y < 0 || x >= map.cols || y >= map.rows) return;
+    if (x > maxX) maxX = x;
+    if (y > maxY) maxY = y;
+  };
+  const includeCellKeys = (source?: Record<string, unknown>) => {
+    if (!source) return;
+    for (const key of Object.keys(source)) {
+      const [xs, ys] = key.split(',');
+      include(Number(xs), Number(ys));
+    }
+  };
+  for (const layer of layers) {
+    for (let i = 0; i < layer.tiles.length; i++) {
+      if (layer.tiles[i] !== 'empty') include(i % map.cols, Math.floor(i / map.cols));
+    }
+    includeCellKeys(layer.objects);
+    includeCellKeys(layer.tileColors);
+    for (const key of Object.keys(layer.edges ?? {})) {
+      const [orient, coords] = key.split(':');
+      if (!coords) continue;
+      const [exs, eys] = coords.split(',');
+      const ex = Number(exs);
+      const ey = Number(eys);
+      if (orient === 'h') {
+        include(ex, ey - 1);
+        include(ex, ey);
+      } else if (orient === 'v') {
+        include(ex - 1, ey);
+        include(ex, ey);
+      }
+    }
+    for (const tok of layer.tokens) {
+      for (let dx = 0; dx < tok.size; dx++) {
+        for (let dy = 0; dy < tok.size; dy++) include(tok.x + dx, tok.y + dy);
+      }
+    }
+    if (layer.startPosition) include(layer.startPosition.x, layer.startPosition.y);
+  }
+  return { cols: Math.max(8, maxX + 1), rows: Math.max(6, maxY + 1) };
+}
+
+/**
  * Schneidet eine Karte auf den bearbeiteten Bereich zu (Böden, Objekte, Farben, Kanten,
  * Startposition und Spielfiguren – über alle Ebenen). Alle Koordinaten werden passend
  * verschoben. Standard-Karten bleiben unverändert; die Mindestgröße (8×6) bleibt erhalten.

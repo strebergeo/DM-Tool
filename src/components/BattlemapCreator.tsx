@@ -48,6 +48,7 @@ import {
   MAX_CUSTOM_BATTLEMAP_SIZE,
   MAX_STANDARD_BATTLEMAP_SIZE,
   resizeBattleMap,
+  getBattleMapMinSize,
   cropBattleMapToContent,
 } from '../data/mapPresets';
 import { createId } from '../utils/dice';
@@ -134,6 +135,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
   const updateDraft = onUpdateDraft;
 
   const [brushMode, setBrushMode] = useState<CreatorBrush>('cursor');
+  const [toolTab, setToolTab] = useState<'malen' | 'bauen' | 'objekte' | 'karte'>('malen');
   const [selectedTile, setSelectedTile] = useState<BattleTile>('stone');
   const [selectedFloorColor, setSelectedFloorColor] = useState<string>('');
   const [selectedObject, setSelectedObject] = useState<BattleObjectType>('torch');
@@ -173,6 +175,8 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
   const [stairsPopupOpen, setStairsPopupOpen] = useState(false);
   const [bloodPopupOpen, setBloodPopupOpen] = useState(false);
   const [wallPopupOpen, setWallPopupOpen] = useState(false);
+  const [gridPopupOpen, setGridPopupOpen] = useState(false);
+  const [gridNotice, setGridNotice] = useState<string | null>(null);
   const [activeObjCategory, setActiveObjCategory] = useState<string | null>(null);
 
   const torchColorLight = useMemo(() => computeTorchColorLightMap(battlemap), [battlemap]);
@@ -686,11 +690,28 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
     camera.fit();
   };
 
+  // Das Raster darf wachsen, aber nie Gezeichnetes abschneiden: Die Zielgröße wird mindestens so groß
+  // wie der bereits bearbeitete Bereich (alle Ebenen). Leere Ränder rechts/unten fallen weg.
   const handleApplyGridSize = (nextCols: number, nextRows: number) => {
-    const resized = resizeBattleMap(battlemap, nextCols, nextRows);
+    const min = getBattleMapMinSize(battlemap);
+    const wantCols = Math.round(nextCols);
+    const wantRows = Math.round(nextRows);
+    const cols = Math.max(wantCols, min.cols);
+    const rows = Math.max(wantRows, min.rows);
+    const clamped = cols !== wantCols || rows !== wantRows;
+    const resized = resizeBattleMap(battlemap, cols, rows);
     setColsInput(resized.cols);
     setRowsInput(resized.rows);
     updateDraft(resized);
+    if (clamped) {
+      setGridNotice(
+        `Kleiner geht es nicht: Bis ${min.cols}×${min.rows} ist schon etwas gezeichnet. Größe auf ${resized.cols}×${resized.rows} gesetzt.`
+      );
+      setGridPopupOpen(true);
+    } else {
+      setGridNotice(null);
+      setGridPopupOpen(false);
+    }
   };
 
   const handleSaveSnapshot = () => {
@@ -900,6 +921,144 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
             Neue leere Karte
           </button>
 
+          {/* Kartengröße (Raster): kompakt in der Kopfzeile, damit die Karte den Platz bekommt */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => {
+                setGridNotice(null);
+                setGridPopupOpen((o) => !o);
+              }}
+              title={
+                isStandard
+                  ? 'Standard-Karten sind auf 25×25 begrenzt – über „Als Kopie“ kannst du Karten erweitern'
+                  : `Kartengröße ändern (bis ${maxGridSize}×${maxGridSize} Felder)`
+              }
+              aria-expanded={gridPopupOpen}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg border bg-[#161B22] px-3 text-xs font-medium whitespace-nowrap transition-colors ${
+                gridPopupOpen ? 'border-[#D4A14B] text-white' : 'border-slate-700 text-slate-200 hover:border-[#D4A14B]'
+              }`}
+            >
+              <Grid className="h-3.5 w-3.5 text-[#D4A14B]" />
+              <span className="font-mono-num">{battlemap.cols}×{battlemap.rows}</span>
+              <ChevronDown className="h-3 w-3 text-slate-400" />
+            </button>
+            {gridPopupOpen && (
+              <>
+                <div
+                  className="fixed inset-0 z-30"
+                  onClick={() => {
+                    setGridNotice(null);
+                    setGridPopupOpen(false);
+                  }}
+                />
+                <div className="absolute left-0 top-full z-40 mt-1 flex w-72 flex-col gap-3 rounded-xl border border-slate-700 bg-[#161B22] p-3 shadow-2xl">
+                  <span className="text-xs text-slate-400">
+                    Kartengröße in Feldern (max. {maxGridSize}×{maxGridSize})
+                  </span>
+                  {(() => {
+                    const min = getBattleMapMinSize(battlemap);
+                    return (
+                      <span className="text-[11px] text-slate-500">
+                        Gezeichnetes bleibt immer erhalten: kleinste Größe jetzt{' '}
+                        <strong className="font-mono-num text-slate-300">
+                          {min.cols}×{min.rows}
+                        </strong>
+                      </span>
+                    );
+                  })()}
+                  {gridNotice && (
+                    <span className="rounded-md border border-[#D4A14B]/40 bg-[#D4A14B]/10 px-2 py-1.5 text-[11px] text-[#F5D08A]">
+                      {gridNotice}
+                    </span>
+                  )}
+                  <div className="flex items-end gap-2">
+                <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  Breite
+                  <input
+                    type="number"
+                    min={8}
+                    max={maxGridSize}
+                    aria-label="Rasterbreite"
+                    value={colsInput}
+                    onChange={(e) => {
+                      const v = Number(e.target.value) || 8;
+                      setColsInput(Math.min(maxGridSize, v));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleApplyGridSize(colsInput, rowsInput);
+                      }
+                    }}
+                    className="h-9 w-24 rounded-md border border-slate-700 bg-[#0D1015] text-center font-mono-num text-sm normal-case tracking-normal text-white focus:border-[#D4A14B] focus:outline-none"
+                  />
+                </label>
+                    <span className="pb-2 text-slate-400">×</span>
+                <label className="flex flex-col gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+                  Höhe
+                  <input
+                    type="number"
+                    min={6}
+                    max={maxGridSize}
+                    aria-label="Rasterhöhe"
+                    value={rowsInput}
+                    onChange={(e) => {
+                      const v = Number(e.target.value) || 6;
+                      setRowsInput(Math.min(maxGridSize, v));
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') {
+                        handleApplyGridSize(colsInput, rowsInput);
+                      }
+                    }}
+                    className="h-9 w-24 rounded-md border border-slate-700 bg-[#0D1015] text-center font-mono-num text-sm normal-case tracking-normal text-white focus:border-[#D4A14B] focus:outline-none"
+                  />
+                </label>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        handleApplyGridSize(colsInput, rowsInput);
+                      }}
+                      className="h-9 rounded-md bg-[#D4A14B] px-3 text-[13px] font-semibold text-[#0D1015] hover:bg-[#E0B15E]"
+                    >
+                      Anwenden
+                    </button>
+                    <button
+                      type="button"
+                      title="Rastergröße so setzen, dass die Karte genau die sichtbare Bühne füllt"
+                      onClick={() => {
+                        const size = camera.screenGridSize(48);
+                        if (size) {
+                          handleApplyGridSize(
+                            Math.min(maxGridSize, size.cols),
+                            Math.min(maxGridSize, size.rows)
+                          );
+                        }
+                      }}
+                      className="h-9 rounded-md border border-slate-700 bg-[#0D1015] px-3 text-[13px] font-medium text-slate-200 hover:border-[#D4A14B]"
+                    >
+                      An Bildschirm
+                    </button>
+                    {!isStandard && (
+                      <button
+                        type="button"
+                        title={`Fläche auf das Maximum (${maxGridSize}×${maxGridSize}) erweitern – beim Speichern wird wieder auf den bearbeiteten Bereich zugeschnitten`}
+                        onClick={() => {
+                          handleApplyGridSize(maxGridSize, maxGridSize);
+                        }}
+                        className="h-9 rounded-md border border-slate-700 bg-[#0D1015] px-3 text-[13px] font-medium text-slate-200 hover:border-[#D4A14B]"
+                      >
+                        Max
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
+          </div>
+
           {!isNewUnsaved && !isStandard && battlemaps.some((m) => m.id === battlemap.id) && (
             <button
               type="button"
@@ -925,15 +1084,14 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
       {/* Zwei Spalten ab breitem Fenster: Werkzeuge links, feste Karten-Bühne rechts (bleibt beim Scrollen im Bild) */}
       <div className="flex flex-col gap-4 xl:flex-row xl:items-start">
       {/* Pure Builder Toolbar: Ground + Floor Colors + Walls/Objects + Pre-Fog + Grid */}
-      <div className="flex flex-col gap-2.5 rounded-xl border border-slate-800 bg-[#161B22] p-3.5 xl:w-[430px] xl:shrink-0">
-        <div className="flex flex-wrap items-center justify-between gap-2.5">
-          {/* Row 1 Left: Böden + Bodenfarbe + Nebel + Pan */}
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-800 bg-[#161B22] p-3.5 xl:w-[460px] xl:shrink-0">
+        {/* Immer sichtbar: Mauszeiger und Verschieben */}
+        <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setBrushMode('cursor')}
               title="Mauszeiger (kein Werkzeug aktiv)"
-              className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-md px-3 text-[13px] font-medium transition-colors whitespace-nowrap ${
                 brushMode === 'cursor'
                   ? 'bg-amber-600/30 text-amber-300 ring-1 ring-amber-500'
                   : 'bg-[#0D1015] text-slate-300 hover:bg-slate-800 hover:text-white border border-slate-800'
@@ -941,8 +1099,137 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
             >
               <span>Mauszeiger</span>
             </button>
+            <button
+              type="button"
+              onClick={() => setBrushMode((m) => (m === 'pan' ? 'tile' : 'pan'))}
+              title="Karte frei mit der Maus verschieben (oder Leertaste / mittlere Maustaste gedrückt halten)"
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap transition-colors ${
+                brushMode === 'pan' || isSpacePressed
+                  ? 'bg-sky-500 font-semibold text-white ring-1 ring-sky-300'
+                  : 'bg-[#0D1015] text-slate-300 hover:bg-slate-800'
+              }`}
+            >
+              <Hand className="h-3.5 w-3.5" />
+              <span>Verschieben</span>
+            </button>
+        </div>
+
+        {/* Ebenen: immer sichtbar */}
+    {/* Multi-Floor Switcher & Auto-Room Copy */}
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-300">
+        <Layers className="h-3.5 w-3.5 text-[#D4A14B]" />
+        Ebenen:
+      </span>
+      <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0D1015] p-0.5">
+        {sortedFloors.map((floor) => {
+          const isActive = floor.id === activeFloorId;
+          return (
+            <button
+              key={floor.id}
+              type="button"
+              onClick={() => updateDraft(switchBattlemapFloor(battlemap, floor.id))}
+              className={`h-8 rounded-md px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
+                isActive
+                  ? 'bg-[#D4A14B] font-semibold text-[#0D1015]'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              {floor.name}
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={() => updateDraft(createAdjacentFloor(battlemap, 'up', true))}
+        title="Neue Ebene darüber anlegen — Böden, Wände, Türen, Fenster & Treppen dieser Ebene werden direkt mitkopiert"
+        className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-700 bg-[#0D1015] px-2 text-[11px] font-medium text-slate-200 hover:border-[#D4A14B] hover:text-[#F5D08A] whitespace-nowrap"
+      >
+        <ArrowUp className="h-3 w-3 text-[#D4A14B]" />
+        <span>Darüber</span>
+      </button>
+      <button
+        type="button"
+        onClick={() => updateDraft(createAdjacentFloor(battlemap, 'down', true))}
+        title="Neue Ebene darunter anlegen — Räume & Treppen werden mitkopiert"
+        className="inline-flex h-8 items-center gap-1 rounded-md border border-slate-700 bg-[#0D1015] px-2 text-[11px] font-medium text-slate-200 hover:border-[#D4A14B] hover:text-[#F5D08A] whitespace-nowrap"
+      >
+        <ArrowDown className="h-3 w-3 text-sky-400" />
+        <span>Darunter</span>
+      </button>
+      {sortedFloors.length > 1 && activeFloorId && (
+        <button
+          type="button"
+          onClick={() => updateDraft(deleteBattlemapFloor(battlemap, activeFloorId))}
+          title="Aktuelle Ebene löschen"
+          className="inline-flex h-8 items-center justify-center rounded-md border border-slate-800 bg-[#0D1015] px-2 text-slate-400 hover:border-red-800 hover:text-red-400"
+        >
+          <Trash2 className="h-3 w-3" />
+        </button>
+      )}
+    </div>
+
+        {/* Reiter: nur der aktive Bereich ist sichtbar */}
+        <div role="tablist" aria-label="Werkzeug-Bereiche" className="grid grid-cols-4 gap-1 rounded-lg border border-slate-800 bg-[#0D1015] p-1">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={toolTab === 'malen'}
+              onClick={() => setToolTab('malen')}
+              className={`h-9 rounded-md px-2 text-[13px] font-semibold transition-colors ${
+                toolTab === 'malen'
+                  ? 'bg-[#D4A14B] text-[#0D1015]'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              Malen
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={toolTab === 'bauen'}
+              onClick={() => setToolTab('bauen')}
+              className={`h-9 rounded-md px-2 text-[13px] font-semibold transition-colors ${
+                toolTab === 'bauen'
+                  ? 'bg-[#D4A14B] text-[#0D1015]'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              Bauen
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={toolTab === 'objekte'}
+              onClick={() => setToolTab('objekte')}
+              className={`h-9 rounded-md px-2 text-[13px] font-semibold transition-colors ${
+                toolTab === 'objekte'
+                  ? 'bg-[#D4A14B] text-[#0D1015]'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              Objekte
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={toolTab === 'karte'}
+              onClick={() => setToolTab('karte')}
+              className={`h-9 rounded-md px-2 text-[13px] font-semibold transition-colors ${
+                toolTab === 'karte'
+                  ? 'bg-[#D4A14B] text-[#0D1015]'
+                  : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+              }`}
+            >
+              Karte
+            </button>
+        </div>
+
+        {toolTab === 'malen' && (
+          <div className="flex flex-col gap-3">
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                 Böden:
               </span>
               <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0D1015] p-1">
@@ -960,7 +1247,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                         setBrushMode('tile');
                       }}
                       title={meta.label}
-                      className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                      className={`inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
                         active
                           ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
                           : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -976,10 +1263,8 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                 })}
               </div>
             </div>
-
-            {/* Floor Tint / Custom Color Swatches */}
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                 Farbe:
               </span>
               <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0D1015] p-1">
@@ -996,7 +1281,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                         }
                       }}
                       title={hex ? `Bodenfarbe: ${label} (${hex})` : 'Standardfarbe des Bodens'}
-                      className={`inline-flex h-7 items-center justify-center rounded-md px-1.5 text-[11px] font-medium transition-colors ${
+                      className={`inline-flex h-9 items-center justify-center rounded-md px-1.5 text-[11px] font-medium transition-colors ${
                         active
                           ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
                           : 'text-slate-300 hover:bg-slate-800'
@@ -1015,7 +1300,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                 })}
                 <label
                   title="Eigene Bodenfarbe frei wählen"
-                  className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md px-1 text-[11px] text-slate-300 hover:bg-slate-800"
+                  className="inline-flex h-9 cursor-pointer items-center gap-1 rounded-md px-1 text-[11px] text-slate-300 hover:bg-slate-800"
                 >
                   <input
                     type="color"
@@ -1036,7 +1321,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                     setBrushMode((m) => (m === 'color_only' ? 'tile' : 'color_only'))
                   }
                   title="Nur vorhandene Böden umfärben (Maserung bleibt erhalten)"
-                  className={`inline-flex h-7 items-center gap-1 rounded-md px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
+                  className={`inline-flex h-9 items-center gap-1 rounded-md px-2 text-[11px] font-medium whitespace-nowrap transition-colors ${
                     brushMode === 'color_only'
                       ? 'bg-[#D4A14B] font-semibold text-[#0D1015]'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -1047,10 +1332,8 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                 </button>
               </div>
             </div>
-
-            {/* Pinselgröße für Böden & Nebel */}
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                 Pinsel:
               </span>
               <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0D1015] p-1">
@@ -1065,7 +1348,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                     type="button"
                     onClick={() => setBrushSize(size)}
                     title={title}
-                    className={`inline-flex h-7 items-center justify-center rounded-md px-2 text-xs font-semibold font-mono-num transition-colors ${
+                    className={`inline-flex h-9 items-center justify-center rounded-md px-2 text-xs font-semibold font-mono-num transition-colors ${
                       brushSize === size
                         ? 'bg-[#D4A14B] text-[#0D1015]'
                         : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -1077,113 +1360,12 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               </div>
             </div>
           </div>
+        )}
 
-          {/* Grid Size & Zoom */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="flex flex-wrap items-center gap-1.5 text-xs text-slate-400">
-              <Grid className="h-3.5 w-3.5" />
-              <span
-                title={
-                  isStandard
-                    ? 'Standard-Karten sind auf 25×25 begrenzt — über „Als Kopie“ kannst du Karten bis 60×60 erweitern'
-                    : `Kartengröße erweiterbar bis ${MAX_CUSTOM_BATTLEMAP_SIZE}×${MAX_CUSTOM_BATTLEMAP_SIZE} Felder`
-                }
-              >
-                Raster ({isStandard ? `Standard max. ${maxGridSize}×${maxGridSize}` : `max. ${maxGridSize}×${maxGridSize}`}):
-              </span>
-              <input
-                type="number"
-                min={8}
-                max={maxGridSize}
-                aria-label="Rasterbreite"
-                value={colsInput}
-                onChange={(e) => {
-                  const val = Number(e.target.value) || 8;
-                  setColsInput(Math.min(maxGridSize, val));
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleApplyGridSize(colsInput, rowsInput);
-                }}
-                className="h-8 w-12 rounded-md border border-slate-700 bg-[#0D1015] text-center font-mono-num text-xs text-white focus:border-[#D4A14B] focus:outline-none"
-              />
-              <span>×</span>
-              <input
-                type="number"
-                min={6}
-                max={maxGridSize}
-                aria-label="Rasterhöhe"
-                value={rowsInput}
-                onChange={(e) => {
-                  const val = Number(e.target.value) || 6;
-                  setRowsInput(Math.min(maxGridSize, val));
-                }}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') handleApplyGridSize(colsInput, rowsInput);
-                }}
-                className="h-8 w-12 rounded-md border border-slate-700 bg-[#0D1015] text-center font-mono-num text-xs text-white focus:border-[#D4A14B] focus:outline-none"
-              />
-              <button
-                type="button"
-                onClick={() => handleApplyGridSize(colsInput, rowsInput)}
-                className="h-8 rounded-md border border-slate-700 bg-[#0D1015] px-2.5 text-xs font-medium text-slate-200 hover:border-[#D4A14B] hover:text-white whitespace-nowrap"
-              >
-                Anwenden
-              </button>
-              <button
-                type="button"
-                title="Rastergröße so setzen, dass die Karte genau die sichtbare Bühne füllt"
-                onClick={() => {
-                  const size = camera.screenGridSize(48);
-                  if (size) {
-                    handleApplyGridSize(
-                      Math.min(maxGridSize, size.cols),
-                      Math.min(maxGridSize, size.rows)
-                    );
-                  }
-                }}
-                className="h-8 rounded-md border border-slate-700 bg-[#0D1015] px-2.5 text-xs font-medium text-slate-200 hover:border-[#D4A14B] hover:text-white whitespace-nowrap"
-              >
-                An Bildschirm
-              </button>
-              {!isStandard && (
-                <button
-                  type="button"
-                  title={`Fläche auf das Maximum (${maxGridSize}×${maxGridSize}) erweitern – beim Speichern wird wieder auf den bearbeiteten Bereich zugeschnitten`}
-                  onClick={() => handleApplyGridSize(maxGridSize, maxGridSize)}
-                  className="h-8 rounded-md border border-slate-700 bg-[#0D1015] px-2.5 text-xs font-medium text-slate-200 hover:border-[#D4A14B] hover:text-white whitespace-nowrap"
-                >
-                  Max
-                </button>
-              )}
-            </div>
-
-            <div className="flex items-center gap-1 text-xs text-slate-400">
-              <button
-                type="button"
-                onClick={() => camera.zoomBy(1 / 1.15)}
-                className="h-8 w-7 rounded-md border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
-              >
-                -
-              </button>
-              <span className="w-11 text-center font-mono-num text-[11px] text-slate-300">
-                {cellPx}px
-              </span>
-              <button
-                type="button"
-                onClick={() => camera.zoomBy(1.15)}
-                className="h-8 w-7 rounded-md border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
-              >
-                +
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* Row 2: Bauten (Kanten) + Objekte + Nebel/Pan */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-800/70 pt-2.5">
-          <div className="flex flex-wrap items-center gap-2">
+        {toolTab === 'bauen' && (
+          <div className="flex flex-col gap-3">
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                 Bauten (Kanten):
               </span>
               <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0D1015] p-1">
@@ -1210,7 +1392,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                           }
                         }}
                         title={`${activeVariant.label} (Erneuter Klick öffnet Mauertyp-Auswahl)`}
-                        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
                           isWallBrushActive
                             ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
                             : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -1284,7 +1466,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                           setBrushMode('edge');
                         }}
                         title={`${label} als gerade Linie zwischen Kacheln ziehen`}
-                        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
                           active
                             ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
                             : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -1303,7 +1485,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                   type="button"
                   onClick={() => setBrushMode('room')}
                   title="Kompletten Raum mit 4 Wänden (im gewählten Mauertyp) aufziehen"
-                  className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                  className={`inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
                     brushMode === 'room'
                       ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
                       : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -1314,9 +1496,13 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                 </button>
               </div>
             </div>
+          </div>
+        )}
 
+        {toolTab === 'objekte' && (
+          <div className="flex flex-col gap-3">
             <div className="flex items-center gap-1">
-              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+              <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">
                 Objekte:
               </span>
               <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-slate-800 bg-[#0D1015] p-1">
@@ -1333,7 +1519,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
                           setActiveObjCategory((prev) => (prev === cat.category ? null : cat.category));
                         }}
                         title={`${cat.label} Kategorie öffnen`}
-                        className={`inline-flex h-7 items-center gap-1.5 rounded-md px-2 text-xs font-medium transition-colors whitespace-nowrap ${
+                        className={`inline-flex h-9 items-center gap-1.5 rounded-md px-2.5 text-[13px] font-medium transition-colors whitespace-nowrap ${
                           isCatActive && brushMode === 'object'
                             ? 'bg-slate-800 text-white ring-1 ring-[#D4A14B]'
                             : 'text-slate-300 hover:bg-slate-800 hover:text-white'
@@ -1430,12 +1616,17 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               </div>
             </div>
           </div>
+        )}
 
-          <div className="flex flex-wrap items-center gap-1">
+        {toolTab === 'karte' && (
+          <div className="flex flex-col gap-4">
+            <div className="flex flex-col gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Nebel & Start</span>
+              <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setBrushMode('fog_set')}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap ${
                 brushMode === 'fog_set'
                   ? 'bg-[#D4A14B] font-semibold text-[#0D1015]'
                   : 'bg-[#0D1015] text-slate-300 hover:bg-slate-800'
@@ -1447,7 +1638,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
             <button
               type="button"
               onClick={() => setBrushMode('fog_clear')}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap ${
                 brushMode === 'fog_clear'
                   ? 'bg-[#D4A14B] font-semibold text-[#0D1015]'
                   : 'bg-[#0D1015] text-slate-300 hover:bg-slate-800'
@@ -1459,7 +1650,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
             <button
               type="button"
               onClick={() => setBrushMode('start_pos')}
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap ${
+              className={`inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-[13px] font-medium whitespace-nowrap ${
                 brushMode === 'start_pos'
                   ? 'bg-[#D4A14B] font-semibold text-[#0D1015]'
                   : 'bg-[#0D1015] text-slate-300 hover:bg-slate-800'
@@ -1468,24 +1659,31 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               <Crosshair className="h-3.5 w-3.5 text-emerald-400" />
               Startposition
             </button>
-
-            <div className="mx-0.5 h-6 w-px bg-slate-800" />
-
+              </div>
+            </div>
+            <div className="flex flex-col items-start gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-300">Ebene</span>
             <button
               type="button"
-              onClick={() => setBrushMode((m) => (m === 'pan' ? 'tile' : 'pan'))}
-              title="Karte frei mit der Maus verschieben (oder Leertaste / mittlere Maustaste gedrückt halten)"
-              className={`inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium whitespace-nowrap transition-colors ${
-                brushMode === 'pan' || isSpacePressed
-                  ? 'bg-sky-500 font-semibold text-white ring-1 ring-sky-300'
-                  : 'bg-[#0D1015] text-slate-300 hover:bg-slate-800'
-              }`}
+              onClick={() =>
+                updateDraft({
+                  ...battlemap,
+                  tiles: new Array(battlemap.cols * battlemap.rows).fill('empty'),
+                  fog: new Array(battlemap.cols * battlemap.rows).fill(false),
+                  edges: {},
+                  openEdgeDoors: [],
+                  tileColors: {},
+                  objects: {},
+                  torchColors: {},
+                })
+              }
+              className="inline-flex h-9 items-center justify-center rounded-lg border border-slate-700 bg-[#0D1015] px-3 text-[13px] font-medium text-slate-300 transition-colors hover:border-red-800 hover:text-red-300"
             >
-              <Hand className="h-3.5 w-3.5" />
-              <span>Verschieben</span>
+              Ebene leeren (Transparent)
             </button>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Pro Tip Helper Line */}
         <div className="flex flex-wrap items-center justify-between border-t border-slate-800/80 pt-2 text-[11px] text-slate-400">
@@ -1523,100 +1721,7 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
       </div>
 
       {/* Builder Canvas */}
-      <div className="flex min-w-0 flex-1 flex-col gap-3 rounded-xl border border-slate-800 bg-[#11151C] p-4 xl:sticky xl:top-2 xl:self-start">
-        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-400">
-          <div className="flex flex-wrap items-center gap-2">
-            <span>
-              Karten-Baufläche:{' '}
-              <strong className="font-mono-num text-slate-200">
-                {battlemap.cols}×{battlemap.rows}
-              </strong>{' '}
-              Felder
-            </span>
-            {hasUnsavedChanges && (
-              <span className="rounded bg-[#D4A14B]/15 px-2 py-0.5 text-[11px] font-medium text-[#F5D08A] ring-1 ring-[#D4A14B]/35">
-                Entwurf (Battlemap bleibt unverändert bis „Speichern“)
-              </span>
-            )}
-          </div>
-
-          {/* Multi-Floor Switcher & Auto-Room Copy */}
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
-              <Layers className="h-3.5 w-3.5 text-[#D4A14B]" />
-              Ebenen:
-            </span>
-            <div className="flex flex-wrap items-center gap-1 rounded-lg border border-slate-800 bg-[#0D1015] p-0.5">
-              {sortedFloors.map((floor) => {
-                const isActive = floor.id === activeFloorId;
-                return (
-                  <button
-                    key={floor.id}
-                    type="button"
-                    onClick={() => updateDraft(switchBattlemapFloor(battlemap, floor.id))}
-                    className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors whitespace-nowrap ${
-                      isActive
-                        ? 'bg-[#D4A14B] font-semibold text-[#0D1015]'
-                        : 'text-slate-300 hover:bg-slate-800 hover:text-white'
-                    }`}
-                  >
-                    {floor.name}
-                  </button>
-                );
-              })}
-            </div>
-            <button
-              type="button"
-              onClick={() => updateDraft(createAdjacentFloor(battlemap, 'up', true))}
-              title="Neue Ebene darüber anlegen — Böden, Wände, Türen, Fenster & Treppen dieser Ebene werden direkt mitkopiert"
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-700 bg-[#0D1015] px-2 text-[11px] font-medium text-slate-200 hover:border-[#D4A14B] hover:text-[#F5D08A] whitespace-nowrap"
-            >
-              <ArrowUp className="h-3 w-3 text-[#D4A14B]" />
-              <span>+ Ebene darüber</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => updateDraft(createAdjacentFloor(battlemap, 'down', true))}
-              title="Neue Ebene darunter anlegen — Räume & Treppen werden mitkopiert"
-              className="inline-flex h-7 items-center gap-1 rounded-md border border-slate-700 bg-[#0D1015] px-2 text-[11px] font-medium text-slate-200 hover:border-[#D4A14B] hover:text-[#F5D08A] whitespace-nowrap"
-            >
-              <ArrowDown className="h-3 w-3 text-sky-400" />
-              <span>+ Ebene darunter</span>
-            </button>
-            {sortedFloors.length > 1 && activeFloorId && (
-              <button
-                type="button"
-                onClick={() => updateDraft(deleteBattlemapFloor(battlemap, activeFloorId))}
-                title="Aktuelle Ebene löschen"
-                className="inline-flex h-7 items-center justify-center rounded-md border border-slate-800 bg-[#0D1015] px-2 text-slate-400 hover:border-red-800 hover:text-red-400"
-              >
-                <Trash2 className="h-3 w-3" />
-              </button>
-            )}
-          </div>
-
-          <div className="flex items-center gap-3">
-            <button
-              type="button"
-              onClick={() =>
-                updateDraft({
-                  ...battlemap,
-                  tiles: new Array(battlemap.cols * battlemap.rows).fill('empty'),
-                  fog: new Array(battlemap.cols * battlemap.rows).fill(false),
-                  edges: {},
-                  openEdgeDoors: [],
-                  tileColors: {},
-                  objects: {},
-                  torchColors: {},
-                })
-              }
-              className="text-xs text-slate-400 hover:text-white"
-            >
-              Ebene leeren (Transparent)
-            </button>
-          </div>
-        </div>
-
+      <div className="flex min-w-0 flex-1 flex-col gap-2 rounded-xl border border-slate-800 bg-[#11151C] p-2 xl:sticky xl:top-2 xl:self-start">
         <div className="relative">
           <MapViewport
             camera={camera}
@@ -1965,6 +2070,26 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
               <ArrowRight className="h-3.5 w-3.5" />
             </button>
             <div className="mx-1 h-6 w-px bg-slate-700" />
+            <div className="flex items-center gap-1 text-xs text-slate-400">
+              <button
+                type="button"
+                onClick={() => camera.zoomBy(1 / 1.15)}
+                className="h-8 w-7 rounded-md border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
+              >
+                -
+              </button>
+              <span className="w-11 text-center font-mono-num text-[11px] text-slate-300">
+                {cellPx}px
+              </span>
+              <button
+                type="button"
+                onClick={() => camera.zoomBy(1.15)}
+                className="h-8 w-7 rounded-md border border-slate-700 bg-[#0D1015] font-mono-num text-slate-200 hover:border-slate-500"
+              >
+                +
+              </button>
+            </div>
+            <div className="mx-1 h-6 w-px bg-slate-700" />
             <button
               type="button"
               title="Ganze Karte einpassen und zentrieren"
@@ -1976,6 +2101,20 @@ export const BattlemapCreator: React.FC<BattlemapCreatorProps> = ({
             </button>
           </div>
         </div>
+          <div className="flex flex-wrap items-center gap-2 pt-2 text-xs text-slate-400">
+          <span>
+            Karten-Baufläche:{' '}
+            <strong className="font-mono-num text-slate-200">
+              {battlemap.cols}×{battlemap.rows}
+            </strong>{' '}
+            Felder
+          </span>
+          {hasUnsavedChanges && (
+            <span className="rounded bg-[#D4A14B]/15 px-2 py-0.5 text-[11px] font-medium text-[#F5D08A] ring-1 ring-[#D4A14B]/35">
+              Entwurf (Battlemap bleibt unverändert bis „Speichern“)
+            </span>
+          )}
+          </div>
       </div>
       </div>
 
